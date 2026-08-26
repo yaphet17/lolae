@@ -1,0 +1,14 @@
+Sales call — Globex Inc (Discovery)
+Date: 2026-08-18
+Participants: Priya Nair (AE, Lolae), Tom Baker (Director of Engineering, Globex)
+
+Priya: Thanks for the time, Tom. What's the problem you're hoping to solve?
+Tom: Our engineers waste time context-switching between tools, and access management is a headache. Provisioning and deprovisioning people is slow and error-prone.
+Priya: Got it. How big is the team?
+Tom: Around 120 engineers across three offices.
+Tom: A big one for us — we'd need SSO with our identity provider before rolling this out to everyone. Security won't allow another set of standalone credentials.
+Priya: SSO is supported, and we integrate with the major identity providers. I'll share the details.
+Tom: The other thing that would really matter to us is a solid audit log — who accessed what, and when. Our compliance team asks for that constantly.
+Priya: That's a common request, and audit logging is on our radar. Let me capture that as a strong signal from your side.
+Tom: Please do. Timing-wise, we're evaluating a few options this quarter, so no rush, but SSO and audit logging are the deciding factors.
+Priya: Understood. I'll follow up with SSO integration details and where we stand on audit logging. Thanks, Tom.

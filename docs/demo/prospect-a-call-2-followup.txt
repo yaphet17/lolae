@@ -1,0 +1,13 @@
+Sales call — Acme Corp (Follow-up)
+Date: 2026-08-24
+Participants: Sam Rivera (AE, Lolae), Jane Doe (VP Engineering, Acme)
+
+Sam: Good to reconnect. Since last time, your team reviewed our SOC 2 report and the SSO setup — how did that land with Mark and security?
+Jane: It went well. Security signed off — the Okta SSO integration and the SOC 2 report cleared their review. That's no longer a blocker for us.
+Sam: That's great to hear. So the remaining question is really the commercial side.
+Jane: Right. The value is clear now that the team has seen it. But I still need to get the price down to something I can defend in planning. Can we get a better price if we commit to an annual deal?
+Sam: There's room to structure an annual commitment that works. Let me put together options.
+Jane: Appreciate it. One more thing we're starting to think about — rollout timeline. If we sign, we'd want a phased rollout across the org, starting with the platform team.
+Sam: We can absolutely plan a phased rollout. I'll include a rollout plan alongside the pricing options.
+Jane: Good. I'll loop in our security team again for the final sign-off paperwork next week, and get procurement ready.
+Sam: Sounds like a plan. I'll send pricing options and a phased rollout outline. Thanks, Jane.
