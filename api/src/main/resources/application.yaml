@@ -24,6 +24,11 @@ spring:
         # We build the datasource URL ourselves (Cloud SQL socket factory in prod, plain TCP
         # locally), so spring-cloud-gcp's Cloud SQL env post-processor must stay out of the way.
         enabled: false
+      firestore:
+        # We use Postgres, not Firestore (D1). firebase-admin drags google-cloud-firestore onto the
+        # classpath, which would otherwise make GcpFirestoreAutoConfiguration eagerly build
+        # FirestoreOptions and fail wherever no Google credentials are present (e.g. CI).
+        enabled: false
 
 lolae:
   # User auth (D8) — verified Identity Platform ID token required on user-facing endpoints.
