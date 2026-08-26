@@ -36,17 +36,32 @@ terraform init
 terraform apply -var-file=environments/local.tfvars
 ```
 
-**Production** (image, db password, and webhook token supplied at apply time — never committed):
+**Production** — three steps, because the Cloud Run service needs the image to already exist while
+the Artifact Registry repo that holds it is itself Terraform-managed:
 
 ```bash
 cd infra
 terraform init
-terraform apply \
-  -var-file=environments/production.tfvars \
-  -var="container_image=us-central1-docker.pkg.dev/lolae-506710/lolae/api:<tag>" \
+
+# 1. Bootstrap: enable APIs + create the Artifact Registry repo.
+terraform apply -var-file=environments/production.tfvars \
+  -target=google_project_service.services \
+  -target=google_artifact_registry_repository.lolae
+
+# 2. Build & push the image.
+gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+IMAGE=us-central1-docker.pkg.dev/lolae-506710/lolae/api:$(git rev-parse --short HEAD)
+( cd ../api && docker build -t "$IMAGE" . && docker push "$IMAGE" )
+
+# 3. Full apply (db password & webhook token supplied here, never committed).
+terraform apply -var-file=environments/production.tfvars \
+  -var="container_image=$IMAGE" \
   -var="db_password=<generated>" \
   -var="webhook_token=<generated>"
 ```
+
+The GitHub Actions [deploy workflow](../.github/workflows/deploy.yml) runs these same three steps on
+a push to `main`.
 
 > Remote state: create a `lolae-506710-tfstate` bucket once, then uncomment the `backend "gcs"`
 > block in `versions.tf` and re-run `terraform init`.
