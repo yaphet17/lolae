@@ -1,11 +1,17 @@
+# billing_project + user_project_override route APIs that require a quota project (e.g. Identity
+# Platform / identitytoolkit) through this project instead of the caller's ADC quota project.
 provider "google" {
-  project = var.project_id
-  region  = var.region
+  project               = var.project_id
+  region                = var.region
+  billing_project       = var.project_id
+  user_project_override = true
 }
 
 provider "google-beta" {
-  project = var.project_id
-  region  = var.region
+  project               = var.project_id
+  region                = var.region
+  billing_project       = var.project_id
+  user_project_override = true
 }
 
 # APIs the stack depends on. Enabling is idempotent and safe to keep declared.

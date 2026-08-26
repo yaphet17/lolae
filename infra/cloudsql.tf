@@ -7,6 +7,7 @@ resource "google_sql_database_instance" "postgres" {
   region           = var.region
 
   settings {
+    edition           = "ENTERPRISE" # ENTERPRISE_PLUS rejects db-custom-* tiers; ENTERPRISE allows them
     tier              = var.db_tier
     availability_type = "ZONAL"
     disk_autoresize   = true
