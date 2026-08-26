@@ -10,6 +10,12 @@
 # Until both are set the whole CD block is skipped, so `terraform plan` stays clean before bootstrap.
 locals {
   enable_cloudbuild = var.provision_compute && var.github_pat != "" && var.github_app_installation_id > 0
+
+  # The identity a 2nd-gen connection uses to read the PAT is the Cloud Build **service agent**
+  # (`service-<num>@gcp-sa-cloudbuild…`), NOT the legacy build SA (`<num>@cloudbuild.gserviceaccount.com`)
+  # that `google_project_service_identity("cloudbuild.googleapis.com")` returns — granting the latter
+  # yields a `permission_denied` on the secret at connection create. Build the agent email directly.
+  cloudbuild_agent = "serviceAccount:service-${data.google_project.this.number}@gcp-sa-cloudbuild.iam.gserviceaccount.com"
 }
 
 data "google_project" "this" {}
@@ -34,18 +40,20 @@ resource "google_secret_manager_secret_version" "github_pat" {
   secret_data = var.github_pat
 }
 
-# Cloud Build's own service agent (created with the API) must read the PAT to drive the connection.
-resource "google_project_service_identity" "cloudbuild" {
-  provider = google-beta
-  count    = local.enable_cloudbuild ? 1 : 0
-  service  = "cloudbuild.googleapis.com"
-}
-
+# The Cloud Build service agent (auto-created with the API) must read the PAT to drive the connection.
 resource "google_secret_manager_secret_iam_member" "cloudbuild_pat_accessor" {
   count     = local.enable_cloudbuild ? 1 : 0
   secret_id = google_secret_manager_secret.github_pat[0].id
   role      = "roles/secretmanager.secretAccessor"
-  member    = "serviceAccount:${google_project_service_identity.cloudbuild[0].email}"
+  member    = local.cloudbuild_agent
+}
+
+# A per-secret grant to a Google service agent can take a minute-plus to propagate, and the v2
+# connection validates access synchronously with only 3 retries — so create it after the grant settles.
+resource "time_sleep" "wait_for_pat_iam" {
+  count           = local.enable_cloudbuild ? 1 : 0
+  depends_on      = [google_secret_manager_secret_iam_member.cloudbuild_pat_accessor]
+  create_duration = "90s"
 }
 
 resource "google_cloudbuildv2_connection" "github" {
@@ -60,7 +68,7 @@ resource "google_cloudbuildv2_connection" "github" {
     }
   }
 
-  depends_on = [google_secret_manager_secret_iam_member.cloudbuild_pat_accessor]
+  depends_on = [time_sleep.wait_for_pat_iam]
 }
 
 resource "google_cloudbuildv2_repository" "lolae" {
@@ -116,7 +124,7 @@ resource "google_service_account_iam_member" "cloudbuild_agent_actas_build_sa" {
   count              = local.enable_cloudbuild ? 1 : 0
   service_account_id = google_service_account.cloudbuild[0].name
   role               = "roles/iam.serviceAccountUser"
-  member             = "serviceAccount:${google_project_service_identity.cloudbuild[0].email}"
+  member             = local.cloudbuild_agent
 }
 
 # ---- Trigger: push to main → build + deploy --------------------------------------------------------
