@@ -8,7 +8,7 @@
 
 | | |
 |---|---|
-| **Status** | v2 — Phase 1 in progress (branch `phase-1-walking-skeleton`) |
+| **Status** | v2 — Phase 1 complete (merged to `dev`, deployed to Cloud Run) |
 | **Last updated** | 2026-08-26 |
 | **Requirement refs** | `FR-x` / `NFR-x` / `DC-x` → [SRS.md](SRS.md); `US-x` → [USER_STORY.md](USER_STORY.md) |
 
@@ -206,7 +206,7 @@ table and the affected phase(s), then the SRS.
 
 | Phase | Name | PR theme | Demo value unlocked | SRS refs |
 |---|---|---|---|---|
-| [ ] 1 | Walking skeleton | Ingestion → Pub/Sub → run record, ports + log adapters, deploy | "hello pipeline" on Cloud Run | M1, FR-1.4–1.6, DC-1–3 |
+| [x] 1 | Walking skeleton | Ingestion → Pub/Sub → run record, ports + log adapters, deploy | "hello pipeline" on Cloud Run | M1, FR-1.4–1.6, DC-1–3 |
 | [ ] 2 | Analyst + Memory | Real Gemini analysis, prospect profiles, deltas | US-2 core, US-5 deltas | M2, FR-2, FR-4 |
 | [ ] 3 | Actions: Jira + Slack | Dedup-aware tickets, Block Kit briefing, DRY_RUN | US-2 complete, US-5 complete | M3, FR-5 |
 | [ ] 4 | Research + Prep + Signals | Grounded research, scheduled prep briefs, cross-prospect signals | US-4, US-6 | M4, FR-3, FR-6 |
@@ -353,3 +353,6 @@ US-3 pending-mapping is the only human touchpoint.
 | 2026-08-26 | D9 reverted per user: email stays out of scope (SRS §3.2.6); `EmailProvider` port removed from §2.1 and Phase 1 |
 | 2026-08-26 | D7 branching revised per user: `dev` is the integration branch — feature branches cut off `dev`, PR into `dev`; `main` moves only on a deliberate release |
 | 2026-08-26 | Phase 1 started on branch `phase-1-walking-skeleton` (off `dev`) |
+| 2026-08-26 | Phase 1 **complete**: verified locally (Docker Compose) and on Cloud Run (`https://lolae-api-766191478874.us-central1.run.app`). PR #1 merged to `dev`. |
+| 2026-08-26 | Deploy/infra decisions made during Phase 1 bring-up: Terraform **workspaces** isolate state (`default`=local, `production`); **WIF** lets GitHub Actions push images (deployer SA, `artifactregistry.writer` only), `terraform apply` stays local; Dockerfile runs `java -jar` (Boot 4 layered-loader path failed); Cloud SQL pinned `edition=ENTERPRISE`; providers set `user_project_override` for Identity Platform; **Cloud Run `cpu_idle=false`** so the background Pub/Sub subscriber/publisher survive between requests. |
+| 2026-08-26 | Known follow-up (hardening): a run whose Pub/Sub publish fails is left orphaned because re-POST dedups on transcript hash without re-publishing — revisit under NFR-2 idempotency (Phase 3/7). |
