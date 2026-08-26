@@ -55,6 +55,12 @@ variable "webhook_token" {
   sensitive   = true
 }
 
+variable "github_repository" {
+  description = "owner/name of the GitHub repo allowed to push images via Workload Identity Federation."
+  type        = string
+  default     = "yaphet17/lolae"
+}
+
 locals {
   bucket_name  = "${var.project_id}-transcripts-${var.environment}"
   service_name = "lolae-api"
