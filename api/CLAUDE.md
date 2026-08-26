@@ -1,0 +1,112 @@
+# Project
+
+Lolae API — autonomous post-meeting agent fleet for sales teams (hackathon MVP). The
+requirements live in `../docs/SRS.md`, the north star in `../docs/USER_STORY.md`, and the
+phase-by-phase build order in `../docs/IMPLEMENTATION_PLAN.md` (source of truth for scope
+and decisions — keep it updated).
+
+# Tech Stack
+
+- Java 21, Gradle with Kotlin DSL, Spring Boot 4.0.x
+- Blocking Servlet stack: Spring MVC, Spring Data JPA / Hibernate over HikariCP
+- PostgreSQL (+ pgvector via Spring AI vector store) with Flyway migrations; Spring Security; Bean Validation
+- Google Cloud: Pub/Sub and GCS through `spring-cloud-gcp` starters; Vertex AI (Gemini) for agents
+- Google Identity Platform (Firebase Admin SDK) for auth; MapStruct (`componentModel = "spring"`); springdoc OpenAPI
+- Agent fleet built on ADK for Java; Spring AI is the Vertex transport inside the `LanguageModel` adapter
+
+# Build and Test commands
+
+- `./gradlew build` for a full project build
+- `./gradlew test` to run the test suite
+- `./gradlew bootRun --args='--spring.profiles.active=local'` to start the application locally
+
+# Architecture
+
+- Entry point is `ApiApplication`. Base package is `io.lolae.api`, organized **package by
+  feature** (`ingestion`, `run`, `analysis`, `research`, `prospect`, `backlog`,
+  `briefing`, `prep`, `messaging`, `ai`, `integration/*`, `common`) — never by layer.
+  Each feature package owns its controllers, services, entities, and repositories.
+  Cross-feature access goes through the owning feature's service (or a domain event),
+  never another feature's repository.
+- The pipeline is asynchronous: ingestion endpoints store the raw transcript in GCS,
+  publish to the `transcripts.received` Pub/Sub topic, and return `202` with a `run_id`.
+  The subscriber in `run/` executes the orchestrator (A0): a deterministic sequential
+  pipeline A1 Analyst → A2 Researcher → A3 Memory → A4 Backlog → A5 Briefing with
+  per-step skip-and-log (one failing agent never aborts the run). `prep.tick` drives the
+  scheduled A6 Prep agent.
+- **Ports and adapters (SRS DC-2/DC-3)** — business logic and agents depend only on
+  domain-owned interfaces; vendor SDK types never leave `integration/*`:
+  - `LanguageModel` (`ai`) → `VertexGeminiLanguageModel`; `canned` fixture adapter for tests/local
+  - `TicketTracker` (`backlog`) → `JiraTicketTracker`; `log` default
+  - `TeamMessenger` (`messaging`) → `SlackTeamMessenger`; `log` default
+  - `MeetingSource` (`ingestion`) → `GoogleMeetMeetingSource`; `noop` default
+  Adapters are selected saba-style with `@ConditionalOnProperty(prefix = "lolae.<port>",
+  name = "provider", havingValue = "...", matchIfMissing = true on the log/noop one)`.
+  `DRY_RUN` is not a flag checked in business logic — it binds the log adapters and marks
+  ledger actions `simulated=true`.
+- Which model serves which agent is configuration (`lolae.ai.default-model`,
+  `lolae.ai.agents.<agent>.model`), so models can be swapped per task without touching
+  agent code. Agent contracts are typed records with JSON-schema structured output; every
+  extracted claim carries a verbatim transcript quote (FR-2.2).
+- Idempotency: transcript hash / Meet conference-record id dedup at ingestion (FR-1.6),
+  and the run's action ledger is consulted before **every** side effect so Pub/Sub
+  redelivery never double-posts (NFR-2).
+- Raw transcripts live in GCS in **all environments** (bucket name is per-environment
+  config, no local-filesystem storage mode); Postgres stores the URI + hash.
+
+# Coding conventions
+
+- Keep naming and style consistent with surrounding code. Avoid new dependencies when existing utilities solve the problem.
+- This is a blocking stack: controllers and services return plain values (or `ResponseEntity<T>`); never introduce reactive types.
+- Layering (within each feature package):
+  - Repositories do data access only. Prefer Spring Data derived query methods; use a `Specification` builder for queries whose predicates vary per request.
+  - An entity's repository is accessed only from its owning service; other services go through that service so invariants stay in one place.
+  - Services hold business logic, are focused and testable, with clear input/output contracts.
+  - Controllers handle HTTP mapping and auth: resolve the current user at the controller and pass it down — never re-read the security context deeper in the stack.
+- Mapping: entity-to-DTO mapping happens at the controller layer via MapStruct mappers. Services return entities or plain holder records (never DTOs); any association the mapper reads must be fetch-joined inside the service transaction (`open-in-view=false`). Simple records may map via a constructor taking the entity.
+- DTO style: request models are mutable beans with fluent setters returning `this`; response models are records. Entities also use fluent setters returning `this`.
+- Constructor injection only — no `@Autowired`, no field injection, no Lombok.
+- Transactions: `@Transactional` on service methods that write; no annotation on simple finders; `@Transactional(readOnly = true)` when a read spans multiple queries. Exceptions extend `RuntimeException` and roll back writes — use `noRollbackFor` when an expected business outcome's state change must survive.
+- Exceptions: new ones extend the shared `LolaeException` hierarchy in `common`, carry an `HttpStatus`, and are mapped in the central `@RestControllerAdvice` handler (RFC 7807 `ProblemDetail`). Use `Throwable` in catch blocks so nothing slips through.
+- Inject the shared `Clock` bean instead of calling `Instant.now()` in business logic.
+- Comments: sparingly, and only for genuinely non-obvious logic or tradeoffs the code cannot convey. Never restate what the code shows. Follow existing density: no class-level Javadoc on services/configs; entities may carry a single-line purpose Javadoc.
+- Configuration properties are records under the owning feature (or `integration/*` for vendor settings) bound with `@ConfigurationProperties`; secrets have no YAML default on purpose — a missing one fails at startup instead of silently pointing at another environment.
+
+# Security
+
+- Never trust the client; only the verified Google Identity Platform ID token identifies the user. The security filter verifies the bearer token with the Firebase Admin SDK (`FirebaseAuth.verifyIdToken`) — see the POC at `~/IdeaProjects/Personal/gip/springboot-gip` for the pattern (a `OncePerRequestFilter` that sets the `SecurityContext`). Auth is enforced at the controller layer; services receive the current user as a parameter.
+- The transcript webhook (`POST /v1/transcripts`) authenticates machine callers with its own bearer token, not a user session.
+- Protected-resource lookups include the current scope in the query itself (derived `findByIdAnd...` returning `Optional`, throw not-found when empty) — never fetch by id and compare in Java.
+- Entities are always mapped to DTOs without sensitive fields before returning to the client.
+- 5xx errors return a generic message; the exception handler logs the real cause. No transcript content in logs (NFR-5).
+- Secrets come from Secret Manager in production and `.env`/local config locally; never commit credentials (including the Firebase service-account key).
+
+# Testing
+
+- JUnit 5. Testcontainers PostgreSQL (with pgvector) for integration tests. Use the `test` profile; `spring-security-test` for authenticated web-layer tests.
+- Agent tests run against the `canned` `LanguageModel` adapter with fixture responses — no network calls in tests. Side-effect ports run on their `log` adapters.
+- Every new agent or pipeline behavior gets a test proving the skip-and-log path and (where it applies) idempotency under redelivery.
+
+# Database and migrations
+
+- The schema is owned by Flyway, not Hibernate (`ddl-auto=validate`); any schema change ships as a plain SQL migration under `src/main/resources/db/migration`.
+- Never edit an applied migration; add a new versioned file. Guard DDL with `IF EXISTS`/`IF NOT EXISTS`.
+- Ids are `UUID` (`GenerationType.UUID`), timestamps are `Instant`; `created_at`/`updated_at` come from JPA auditing.
+- Document-shaped SRS data (call analysis, deltas, firmographics) lives in JSONB columns; fields meaningful to every row become real columns.
+
+# Environments, infra and deployment
+
+- Exactly two environments: **local** (Docker Compose: Postgres + pgvector, Pub/Sub emulator; real GCS with the local bucket) and **production** (GCP project `lolae-506710`, Cloud Run + Cloud SQL + Pub/Sub + GCS + Cloud Scheduler + Secret Manager).
+- All infrastructure is provisioned with **Terraform** under `../infra` — no console-clicked resources.
+- GCS bucket names, Pub/Sub topic bindings, and adapter providers are per-environment configuration (`application-local.yaml` vs. production env vars).
+
+# Workflow and change discipline
+
+- Understand scope and acceptance criteria before writing code; resolve ambiguity before implementing behavior that could drift from intent. Scope lives in `../docs/IMPLEMENTATION_PLAN.md` — one phase = one PR.
+- Branch off `main` with a short descriptive name; open PRs against `main` with a clear title and a body covering the change and how it was tested. `main` represents the production server — it must stay deployable.
+- Keep commits small and easy to review. Do not reformat unrelated files or rename/move public classes, packages, or resources unless explicitly requested.
+- Do not add Claude (or any AI assistant) as a co-author: no `Co-Authored-By: Claude ...` trailer, no "Generated with Claude Code" footer.
+
+# Maintaining this file
+
+When you learn something new about this project — a convention, a gotcha, or a correction to existing guidance — update this file. Keep it concise: record rules, invariants, and non-obvious gotchas, not narrative feature summaries that restate what the code already shows.
