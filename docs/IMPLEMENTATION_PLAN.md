@@ -8,7 +8,7 @@
 
 | | |
 |---|---|
-| **Status** | v2 — Phase 1 not started |
+| **Status** | v2 — Phase 1 in progress (branch `phase-1-walking-skeleton`) |
 | **Last updated** | 2026-08-26 |
 | **Requirement refs** | `FR-x` / `NFR-x` / `DC-x` → [SRS.md](SRS.md); `US-x` → [USER_STORY.md](USER_STORY.md) |
 
@@ -18,7 +18,8 @@
 
 ### 1.1 One phase = one PR
 
-Each phase below produces exactly one PR against `main`. A phase's PR must:
+Each phase below produces exactly one PR against `dev` (the integration branch; see D7).
+A phase's PR must:
 
 1. Deliver every item in its **Deliverables** list and satisfy its **Acceptance criteria**.
 2. Include tests for new behavior (unit for domain logic, `@SpringBootTest` + Testcontainers for persistence/messaging, per the saba-api testing style).
@@ -55,9 +56,10 @@ All infra, deploys, and SDK configuration target this project:
 Pub/Sub emulator; real GCS against the local bucket, D10) and **production** (Cloud Run
 et al. in `lolae-506710`). No dev environment for the hackathon.
 
-**Branching (D7):** saba-api's structure minus the `dev` branch (which existed for the
-dev server we don't have): short-named feature branches off `main`, PRs against `main`,
-`main` represents the production server and must stay deployable at all times.
+**Branching (D7, revised):** `dev` is the integration branch — short-named feature
+branches are cut **off `dev`** and PR back **into `dev`**. `main` remains the production
+branch; `dev` is promoted to `main` for a release. Both `dev` and `main` must stay
+deployable at all times.
 
 **Infra (D6):** everything provisioned with **Terraform** under `infra/` — no
 console-clicked resources.
@@ -193,7 +195,7 @@ table and the affected phase(s), then the SRS.
 | **D4** | Package-by-feature in `api` (departs from saba-api's package-by-layer) | Requested; agents/features have crisp boundaries that layers would smear | Adopted |
 | **D5** | UI phase (5) lands **before** Meet integration (6), inverting SRS M4b/M5 order | Pending-mapping resolution (FR-1.7, US-3) needs UI to exist; Meet is explicitly "showcase, not critical path" (SRS §12) | Adopted |
 | **D6** | **Terraform** for all infrastructure provisioning (`infra/`) | User decision; reproducible, reviewable infra; no console-clicked resources | Confirmed by user 2026-08-26 |
-| **D7** | **Two environments only (local, production)**; `main` = production; saba-api branching minus the `dev` branch (feature branches off `main`, PRs to `main`) | User decision; hackathon timeline doesn't justify a dev environment, and without a dev server the `dev` branch has no role | Confirmed by user 2026-08-26 |
+| **D7** | **Two environments only (local, production)**; `main` = production. **Branching (revised 2026-08-26):** `dev` is the integration branch — feature branches are cut off `dev` and PR into `dev`; `dev` is promoted to `main` for a release. (Supersedes the original "feature branches off `main`, no `dev` branch".) | User decision; two environments still hold, but the user keeps a `dev` integration branch so `main` only ever moves on a deliberate release | Confirmed by user 2026-08-26; branching revised 2026-08-26 |
 | **D8** | **Google Identity Platform** for user auth (backend: Firebase Admin SDK verifying ID tokens in a security filter; frontend: Firebase JS SDK) | User decision; proven pattern in the POC at `~/IdeaProjects/Personal/gip/` (`springboot-gip` filter + `nuxt-gip` sign-in/MFA components); replaces the "minimal auth" placeholder | Confirmed by user 2026-08-26 |
 | **D9** | ~~Brevo transactional email behind an `EmailProvider` port~~ — **email stays out of scope per SRS §3.2.6**; no email port or adapter is built. Identity Platform sends its own auth emails. If email ever enters scope, it will follow the saba `EmailProvider`/Brevo pattern | User reverted 2026-08-26: keep email out as the SRS describes | **Reverted 2026-08-26** |
 | **D10** | **Real GCS in every environment** (per-environment bucket name), no local-filesystem or emulator storage mode | User decision; one code path for transcript storage, environment differences are pure config | Confirmed by user 2026-08-26 |
@@ -349,3 +351,5 @@ US-3 pending-mapping is the only human touchpoint.
 | 2026-08-26 | Initial plan (v1): 7 phases, decisions D1–D5 recorded |
 | 2026-08-26 | v2 (user feedback): D1 (Postgres) confirmed; added D6 Terraform, D7 two environments + `main`=production branching, D8 Google Identity Platform auth (POC: `~/IdeaProjects/Personal/gip/`), D9 Brevo `EmailProvider` port, D10 real GCS in all environments; `api/CLAUDE.md` and `ui/CLAUDE.md` created from the saba projects' files; Phases 1/4/5 deliverables updated accordingly |
 | 2026-08-26 | D9 reverted per user: email stays out of scope (SRS §3.2.6); `EmailProvider` port removed from §2.1 and Phase 1 |
+| 2026-08-26 | D7 branching revised per user: `dev` is the integration branch — feature branches cut off `dev`, PR into `dev`; `main` moves only on a deliberate release |
+| 2026-08-26 | Phase 1 started on branch `phase-1-walking-skeleton` (off `dev`) |

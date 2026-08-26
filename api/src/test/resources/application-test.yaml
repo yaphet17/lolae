@@ -1,0 +1,17 @@
+# Test profile: Testcontainers Postgres (pgvector) supplies the datasource via @ServiceConnection.
+# The GCS and Pub/Sub beans are provided as mocks by TestcontainersConfiguration, which makes
+# spring-cloud-gcp's Storage/PubSubTemplate autoconfig back off (@ConditionalOnMissingBean); the GCP
+# core beans (project-id/credentials providers) are created but never used to open a connection.
+spring:
+  cloud:
+    gcp:
+      project-id: lolae-test
+
+lolae:
+  auth:
+    enabled: false
+  ingestion:
+    webhook-token: test-token
+    bucket: test-bucket
+  pubsub:
+    auto-provision: false

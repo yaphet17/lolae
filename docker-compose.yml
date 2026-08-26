@@ -1,0 +1,30 @@
+# Local dependencies for the `local` profile (D7): Postgres + pgvector and the Pub/Sub emulator.
+# Real GCS is used even locally (D10), so there is no storage container here — the app talks to the
+# real bucket using your application default credentials.
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: lolae
+      POSTGRES_USER: lolae
+      POSTGRES_PASSWORD: lolae
+    ports:
+      - "5432:5432"
+    volumes:
+      - lolae-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lolae -d lolae"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  pubsub:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    command: >
+      gcloud beta emulators pubsub start
+      --host-port=0.0.0.0:8085 --project=lolae-506710
+    ports:
+      - "8085:8085"
+
+volumes:
+  lolae-pg:
