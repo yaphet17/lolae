@@ -1,0 +1,220 @@
+package io.lolae.api.prospect;
+
+import io.lolae.api.analysis.CallAnalysis;
+import io.lolae.api.analysis.CallType;
+import io.lolae.api.analysis.Party;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Owns the prospect memory (FR-4): resolves the durable {@link Prospect} for a call, computes deltas
+ * versus the prior profile (FR-4.2), then merges — never overwrites — the new call into it (FR-4.4).
+ * Objection recurrence is keyed by {@link io.lolae.api.analysis.ObjectionType} in Phase 2; Phase 3
+ * upgrades matching to embedding similarity.
+ */
+@Service
+public class ProspectService {
+
+    private final ProspectRepository prospects;
+    private final ObjectionRepository objections;
+    private final CommitmentRepository commitments;
+
+    public ProspectService(ProspectRepository prospects, ObjectionRepository objections,
+                           CommitmentRepository commitments) {
+        this.prospects = prospects;
+        this.objections = objections;
+        this.commitments = commitments;
+    }
+
+    /**
+     * Applies one analyzed call to the prospect's memory and returns the resolved prospect id plus the
+     * deltas. Requires a prospect name on the analysis (Meet attendee resolution is Phase 6); a blank
+     * name fails so the orchestrator records the Memory step skipped rather than guessing (US-3).
+     */
+    @Transactional
+    public MemoryResult applyCall(CallAnalysis analysis, UUID runId, Instant occurredAt) {
+        String name = analysis.prospectName();
+        if (name == null || name.isBlank()) {
+            throw new IllegalStateException("Analysis has no prospect name — cannot resolve a prospect");
+        }
+        String slug = slugify(name);
+        Optional<Prospect> existing = prospects.findBySlug(slug);
+        boolean firstRun = existing.isEmpty();
+        Prospect prospect = existing.orElseGet(() -> prospects.save(new Prospect().setName(name).setSlug(slug)));
+
+        List<Objection> priorOpen = firstRun
+                ? List.of()
+                : objections.findByProspectIdAndStatus(prospect.getId(), ObjectionStatus.OPEN);
+        List<Commitment> priorCommitments = firstRun
+                ? List.of()
+                : commitments.findByProspectId(prospect.getId());
+
+        Deltas deltas = computeDeltas(analysis, prospect, priorOpen, priorCommitments, firstRun);
+        merge(analysis, prospect, priorOpen, priorCommitments, runId);
+        prospects.save(prospect);
+
+        return new MemoryResult(prospect.getId(), deltas);
+    }
+
+    private Deltas computeDeltas(CallAnalysis analysis, Prospect prospect, List<Objection> priorOpen,
+                                 List<Commitment> priorCommitments, boolean firstRun) {
+        Set<String> priorTopics = normalizedSet(prospect.getTopics());
+        List<String> newTopics = new ArrayList<>();
+        List<String> recurringTopics = new ArrayList<>();
+        for (String topic : analysis.topics()) {
+            (priorTopics.contains(normalize(topic)) ? recurringTopics : newTopics).add(topic);
+        }
+
+        Set<CallAnalysis.Objection> raisedNow = new LinkedHashSet<>(analysis.objections());
+        Set<io.lolae.api.analysis.ObjectionType> typesRaisedNow = new LinkedHashSet<>();
+        analysis.objections().forEach(o -> typesRaisedNow.add(o.type()));
+
+        List<String> objectionsRaised = new ArrayList<>();
+        for (CallAnalysis.Objection o : raisedNow) {
+            boolean recurring = priorOpen.stream().anyMatch(p -> p.getType() == o.type());
+            if (!recurring) {
+                objectionsRaised.add(o.type() + ": " + o.description());
+            }
+        }
+        List<String> objectionsResolved = new ArrayList<>();
+        for (Objection p : priorOpen) {
+            if (!typesRaisedNow.contains(p.getType())) {
+                objectionsResolved.add(p.getType() + " not raised — likely resolved: \"" + p.getQuote() + "\"");
+            }
+        }
+
+        Set<String> priorCommitmentTexts = new LinkedHashSet<>();
+        priorCommitments.forEach(c -> priorCommitmentTexts.add(normalize(c.getText())));
+        List<String> commitmentsNew = new ArrayList<>();
+        for (CallAnalysis.Commitment c : analysis.commitments()) {
+            if (!priorCommitmentTexts.contains(normalize(c.text()))) {
+                commitmentsNew.add(c.party() + ": " + c.text());
+            }
+        }
+        List<String> commitmentsCarried = priorCommitments.stream()
+                .filter(c -> c.getStatus() == CommitmentStatus.OPEN)
+                .map(c -> c.getMadeBy() + ": " + c.getText())
+                .toList();
+
+        String stageFrom = prospect.getStage();
+        String stageTo = stageOf(analysis.callType());
+        return new Deltas(firstRun, newTopics, recurringTopics, objectionsRaised, objectionsResolved,
+                commitmentsNew, commitmentsCarried, stageFrom, stageTo);
+    }
+
+    private void merge(CallAnalysis analysis, Prospect prospect, List<Objection> priorOpen,
+                       List<Commitment> priorCommitments, UUID runId) {
+        mergeContacts(analysis, prospect);
+        mergeTopics(analysis, prospect);
+        mergeFeatureInterests(analysis, prospect, runId);
+        mergeObjections(analysis, prospect, priorOpen, runId);
+        mergeCommitments(analysis, prospect, priorCommitments);
+
+        prospect.setStage(stageOf(analysis.callType()));
+        if (analysis.dealHealth() != null) {
+            prospect.setDealHealth(analysis.dealHealth().name());
+        }
+    }
+
+    private void mergeContacts(CallAnalysis analysis, Prospect prospect) {
+        List<Contact> contacts = new ArrayList<>(prospect.getContacts());
+        Set<String> known = new LinkedHashSet<>();
+        contacts.forEach(c -> known.add(normalize(c.name())));
+        for (CallAnalysis.Participant p : analysis.participants()) {
+            if (p.side() == Party.PROSPECT && p.name() != null && known.add(normalize(p.name()))) {
+                contacts.add(new Contact(p.name(), p.role()));
+            }
+        }
+        prospect.setContacts(contacts);
+    }
+
+    private void mergeTopics(CallAnalysis analysis, Prospect prospect) {
+        List<String> topics = new ArrayList<>(prospect.getTopics());
+        Set<String> known = normalizedSet(topics);
+        for (String topic : analysis.topics()) {
+            if (known.add(normalize(topic))) {
+                topics.add(topic);
+            }
+        }
+        prospect.setTopics(topics);
+    }
+
+    private void mergeFeatureInterests(CallAnalysis analysis, Prospect prospect, UUID runId) {
+        List<FeatureInterest> interests = new ArrayList<>(prospect.getFeatureInterests());
+        Set<String> known = new LinkedHashSet<>();
+        interests.forEach(f -> known.add(normalize(f.label())));
+        for (CallAnalysis.FeatureRequest fr : analysis.featureRequests()) {
+            if (fr.request() != null && known.add(normalize(fr.request()))) {
+                interests.add(new FeatureInterest(fr.request(), fr.quote(), runId));
+            }
+        }
+        prospect.setFeatureInterests(interests);
+    }
+
+    private void mergeObjections(CallAnalysis analysis, Prospect prospect, List<Objection> priorOpen, UUID runId) {
+        Set<io.lolae.api.analysis.ObjectionType> typesRaisedNow = new LinkedHashSet<>();
+        analysis.objections().forEach(o -> typesRaisedNow.add(o.type()));
+
+        for (CallAnalysis.Objection o : analysis.objections()) {
+            boolean recurring = priorOpen.stream().anyMatch(p -> p.getType() == o.type());
+            if (!recurring) {
+                objections.save(new Objection()
+                        .setProspectId(prospect.getId())
+                        .setType(o.type())
+                        .setQuote(o.quote() != null ? o.quote() : o.description())
+                        .setStatus(ObjectionStatus.OPEN)
+                        .setRaisedInRun(runId));
+            }
+        }
+        for (Objection p : priorOpen) {
+            if (!typesRaisedNow.contains(p.getType())) {
+                objections.save(p.setStatus(ObjectionStatus.RESOLVED).setResolvedInRun(runId));
+            }
+        }
+    }
+
+    private void mergeCommitments(CallAnalysis analysis, Prospect prospect, List<Commitment> priorCommitments) {
+        Set<String> known = new LinkedHashSet<>();
+        priorCommitments.forEach(c -> known.add(normalize(c.getText())));
+        for (CallAnalysis.Commitment c : analysis.commitments()) {
+            if (c.text() != null && known.add(normalize(c.text()))) {
+                commitments.save(new Commitment()
+                        .setProspectId(prospect.getId())
+                        .setMadeBy(c.party() != null ? c.party() : Party.US)
+                        .setText(c.text())
+                        .setDueHint(c.dueHint())
+                        .setStatus(CommitmentStatus.OPEN));
+            }
+        }
+    }
+
+    private Set<String> normalizedSet(List<String> values) {
+        Set<String> set = new LinkedHashSet<>();
+        values.forEach(v -> set.add(normalize(v)));
+        return set;
+    }
+
+    private String normalize(String value) {
+        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private String stageOf(CallType callType) {
+        return callType == null ? null : callType.name().toLowerCase(Locale.ROOT).replace('_', '-');
+    }
+
+    private String slugify(String name) {
+        String slug = name.trim().toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("(^-+|-+$)", "");
+        return slug.isEmpty() ? "prospect" : slug;
+    }
+}

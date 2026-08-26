@@ -8,7 +8,7 @@
 
 | | |
 |---|---|
-| **Status** | v2 — Phase 1 complete (merged to `dev`, deployed to Cloud Run) |
+| **Status** | v2 — Phase 2 complete (Analyst + Memory; on branch `phase-2-analyst-memory`) |
 | **Last updated** | 2026-08-26 |
 | **Requirement refs** | `FR-x` / `NFR-x` / `DC-x` → [SRS.md](SRS.md); `US-x` → [USER_STORY.md](USER_STORY.md) |
 
@@ -191,7 +191,7 @@ table and the affected phase(s), then the SRS.
 |---|---|---|---|
 | **D1** | **Cloud SQL Postgres (+ pgvector) instead of Firestore** for prospects/runs/signals (SRS §7 says Firestore) | The generated `api` skeleton already commits to JPA + Flyway + Postgres + Spring AI pgvector; it matches saba-api conventions (entities, migrations, Testcontainers); pgvector gives us embedding-based semantic dedup (FR-5.1) and cross-prospect signal matching (FR-6.3) for free; Cloud SQL still satisfies the "≥1 GCP infra service" requirement alongside Cloud Run/Pub/Sub/GCS. SRS §7's document shapes map to relational tables + JSONB columns. SRS §7 to be amended accordingly. | **Confirmed by user 2026-08-26** |
 | **D2** | **Single Cloud Run service** (`api` serves HTTP + consumes Pub/Sub) instead of the SRS's api/worker split, until load or deploy isolation demands otherwise | Halves deploy surface for the hackathon; the async boundary (Pub/Sub) is what matters and it's preserved, so a later split is configuration | Adopted |
-| **D3** | **ADK for Java for the agent fleet, Spring AI as the Vertex transport** inside the `LanguageModel` adapter | ADK satisfies the hackathon framework requirement and gives agent-level tracing; Spring AI (already in the build) handles Vertex auth/clients/structured output. Fallback if ADK Java proves immature mid-build: keep the same agent contracts on plain Spring AI and satisfy the framework requirement via ADK-based A6, documented here | Adopted (fallback defined) |
+| **D3** | **ADK for Java for the agent fleet; the Gen AI SDK (`com.google.genai`, brought by ADK) is the Vertex transport** inside the `LanguageModel` adapter. **Revised 2026-08-26:** Spring AI is *not* the transport — Spring AI 2.0.1 (our pinned BOM) ships no Vertex Gemini module, and ADK carries its own Gemini transport, so pulling Spring AI for chat would add a version-straddling dependency for nothing. Spring AI stays only for the pgvector vector store (Phase 3). ADK and Spring AI are complementary, not substitutes. | ADK satisfies the hackathon framework requirement and gives agent-level tracing; the Gen AI SDK handles Vertex auth/clients/structured output. Agents depend only on the `LanguageModel` port, so the transport choice never leaks past `integration/vertex`. Fallback if ADK Java proves immature mid-build: keep the same agent contracts on the Gen AI SDK directly | Adopted; transport revised 2026-08-26 |
 | **D4** | Package-by-feature in `api` (departs from saba-api's package-by-layer) | Requested; agents/features have crisp boundaries that layers would smear | Adopted |
 | **D5** | UI phase (5) lands **before** Meet integration (6), inverting SRS M4b/M5 order | Pending-mapping resolution (FR-1.7, US-3) needs UI to exist; Meet is explicitly "showcase, not critical path" (SRS §12) | Adopted |
 | **D6** | **Terraform** for all infrastructure provisioning (`infra/`) | User decision; reproducible, reviewable infra; no console-clicked resources | Confirmed by user 2026-08-26 |
@@ -207,7 +207,7 @@ table and the affected phase(s), then the SRS.
 | Phase | Name | PR theme | Demo value unlocked | SRS refs |
 |---|---|---|---|---|
 | [x] 1 | Walking skeleton | Ingestion → Pub/Sub → run record, ports + log adapters, deploy | "hello pipeline" on Cloud Run | M1, FR-1.4–1.6, DC-1–3 |
-| [ ] 2 | Analyst + Memory | Real Gemini analysis, prospect profiles, deltas | US-2 core, US-5 deltas | M2, FR-2, FR-4 |
+| [x] 2 | Analyst + Memory | Real Gemini analysis, prospect profiles, deltas | US-2 core, US-5 deltas | M2, FR-2, FR-4 |
 | [ ] 3 | Actions: Jira + Slack | Dedup-aware tickets, Block Kit briefing, DRY_RUN | US-2 complete, US-5 complete | M3, FR-5 |
 | [ ] 4 | Research + Prep + Signals | Grounded research, scheduled prep briefs, cross-prospect signals | US-4, US-6 | M4, FR-3, FR-6 |
 | [ ] 5 | Web UI | Nuxt app: upload, prospects, runs, integrations setup | US-7, US-1 surface | M5, FR-7, FR-1.3 |
@@ -356,3 +356,6 @@ US-3 pending-mapping is the only human touchpoint.
 | 2026-08-26 | Phase 1 **complete**: verified locally (Docker Compose) and on Cloud Run (`https://lolae-api-766191478874.us-central1.run.app`). PR #1 merged to `dev`. |
 | 2026-08-26 | Deploy/infra decisions made during Phase 1 bring-up: Terraform **workspaces** isolate state (`default`=local, `production`); **WIF** lets GitHub Actions push images (deployer SA, `artifactregistry.writer` only), `terraform apply` stays local; Dockerfile runs `java -jar` (Boot 4 layered-loader path failed); Cloud SQL pinned `edition=ENTERPRISE`; providers set `user_project_override` for Identity Platform; **Cloud Run `cpu_idle=false`** so the background Pub/Sub subscriber/publisher survive between requests. |
 | 2026-08-26 | Known follow-up (hardening): a run whose Pub/Sub publish fails is left orphaned because re-POST dedups on transcript hash without re-publishing — revisit under NFR-2 idempotency (Phase 3/7). |
+| 2026-08-26 | Phase 2 started on branch `phase-2-analyst-memory` (off `dev`). |
+| 2026-08-26 | **D3 transport revised** (user-confirmed): the `LanguageModel` Vertex adapter uses **ADK for Java + the Gen AI SDK** (`com.google.genai`), not Spring AI — Spring AI 2.0.1 has no Vertex Gemini module and ADK brings its own transport. Spring AI stays only for pgvector. |
+| 2026-08-26 | Phase 2 **complete**: `ai/Agent` base + tracing hooks; `analysis/` Analyst (A1) → typed `CallAnalysis` with per-item quotes (FR-2); `integration/vertex` `VertexGeminiLanguageModel` (ADK/Gen AI, `provider=vertex`-gated); `prospect/` entities + `ProspectService` deterministic merge-never-overwrite + deltas (A3 Memory, FR-4); orchestrator wired A1→A3 with skip-and-log; `CannedLanguageModel` fixture queue; V2 migration adds `prospects.topics`; 3 demo transcripts in `docs/demo/`. Acceptance proven by `AnalystMemoryPipelineTest` (call 1 builds profile, call 2 resolves the security objection + progresses stage) on canned fixtures — no network. **Scope notes:** A3 Memory is deterministic Java (not an LLM) — more testable/reliable; objection recurrence keyed by type (Phase 3 upgrades to embedding similarity); pgvector vector store stays disabled until Phase 3 dedup needs it; grounding source-URL extraction deferred to Phase 4 (Researcher). |

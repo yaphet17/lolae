@@ -35,6 +35,10 @@ dependencies {
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.springframework.ai:spring-ai-starter-vector-store-pgvector")
     implementation("com.google.firebase:firebase-admin:9.4.3")
+    // Agent fleet framework (D3): Google ADK for Java. It brings the Google Gen AI SDK
+    // (com.google.genai) as its own Gemini transport, so Spring AI is not used for chat (D3 revised:
+    // Spring AI 2.0.1 ships no Vertex Gemini module). Confined to ai/ + integration/vertex (DC-2).
+    implementation("com.google.adk:google-adk:1.4.0")
     developmentOnly("org.springframework.boot:spring-boot-devtools")
     runtimeOnly("org.postgresql:postgresql")
     // Cloud SQL connector: provides the SocketFactory referenced by the production JDBC URL. Inert

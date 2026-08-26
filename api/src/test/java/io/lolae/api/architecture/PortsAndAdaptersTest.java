@@ -26,6 +26,8 @@ class PortsAndAdaptersTest {
             .that().resideOutsideOfPackage("io.lolae.api.integration..")
             .should().dependOnClassesThat().resideInAnyPackage(
                     "com.google.cloud.vertexai..",
+                    "com.google.adk..",
+                    "com.google.genai..",
                     "com.atlassian..",
                     "com.slack..",
                     "com.google.apps.meet..")

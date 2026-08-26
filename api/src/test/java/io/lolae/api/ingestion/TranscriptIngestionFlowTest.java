@@ -1,10 +1,8 @@
 package io.lolae.api.ingestion;
 
 import io.lolae.api.TestcontainersConfiguration;
-import io.lolae.api.run.ActionStatus;
 import io.lolae.api.run.Run;
 import io.lolae.api.run.RunRepository;
-import io.lolae.api.run.RunService;
 import io.lolae.api.run.RunStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,9 +23,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * End-to-end ingestion → run flow (Phase 1 acceptance): a valid POST returns 202 + run_id; executing
- * the run yields the stubbed pipeline ledger; re-posting the same transcript creates no second run
- * (FR-1.6); an unauthenticated post is rejected.
+ * Ingestion HTTP contract (FR-1.4/1.5/1.6): a valid POST returns 202 + run_id and creates a PENDING run
+ * stored in GCS; re-posting the same transcript creates no second run; unauthenticated/blank posts are
+ * rejected. Pipeline execution (Analyst + Memory) is covered by {@code AnalystMemoryPipelineTest}.
  */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
@@ -47,25 +45,15 @@ class TranscriptIngestionFlowTest {
     private RunRepository runs;
 
     @Autowired
-    private RunService runService;
-
-    @Autowired
     private ObjectMapper objectMapper;
 
     @Test
-    void validPost_returns202AndCreatesPendingRun_thenExecutionRecordsPipelineLedger() throws Exception {
+    void validPost_returns202AndCreatesPendingRunStoredInGcs() throws Exception {
         UUID runId = submit(BODY);
 
         Run pending = runs.findById(runId).orElseThrow();
         assertThat(pending.getStatus()).isEqualTo(RunStatus.PENDING);
         assertThat(pending.getTranscriptUri()).startsWith("gs://");
-
-        runService.execute(runId);
-
-        Run completed = runService.getWithActions(runId);
-        assertThat(completed.getStatus()).isEqualTo(RunStatus.COMPLETED);
-        assertThat(completed.getActions()).hasSize(5);
-        assertThat(completed.getActions()).allMatch(a -> a.getStatus() == ActionStatus.SUCCEEDED);
     }
 
     @Test
