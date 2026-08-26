@@ -3,14 +3,14 @@
 # for GCS: `gcloud auth application-default login`.
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/lolae
+    url: jdbc:postgresql://localhost:5433/lolae
     username: lolae
     password: lolae
   cloud:
     gcp:
       project-id: lolae-506710
       pubsub:
-        emulator-host: localhost:8085
+        emulator-host: localhost:8089
 
 lolae:
   auth:
