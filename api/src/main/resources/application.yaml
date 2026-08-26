@@ -1,0 +1,62 @@
+spring:
+  application:
+    name: api
+  autoconfigure:
+    # Phase 1 has no EmbeddingModel yet, so the pgvector vector store cannot be built. Re-enable
+    # (remove this exclusion) in Phase 2 when the Vertex embedding model lands. pgvector itself is
+    # still provisioned by the V1 migration.
+    exclude:
+      - org.springframework.ai.vectorstore.pgvector.autoconfigure.PgVectorStoreAutoConfiguration
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+  cloud:
+    gcp:
+      project-id: ${GCP_PROJECT_ID:lolae-506710}
+      sql:
+        # We build the datasource URL ourselves (Cloud SQL socket factory in prod, plain TCP
+        # locally), so spring-cloud-gcp's Cloud SQL env post-processor must stay out of the way.
+        enabled: false
+      firestore:
+        # We use Postgres, not Firestore (D1). firebase-admin drags google-cloud-firestore onto the
+        # classpath, which would otherwise make GcpFirestoreAutoConfiguration eagerly build
+        # FirestoreOptions and fail wherever no Google credentials are present (e.g. CI).
+        enabled: false
+
+lolae:
+  # User auth (D8) — verified Identity Platform ID token required on user-facing endpoints.
+  auth:
+    enabled: ${LOLAE_AUTH_ENABLED:true}
+  # Port adapter selection (§2.1). Phase 1 ships only the log/noop/canned adapters.
+  tickets:
+    provider: ${LOLAE_TICKETS_PROVIDER:log}       # jira | log
+  messenger:
+    provider: ${LOLAE_MESSENGER_PROVIDER:log}     # slack | log
+  meet:
+    provider: ${LOLAE_MEET_PROVIDER:noop}         # meet | noop
+  ai:
+    provider: ${LOLAE_AI_PROVIDER:canned}         # vertex | canned
+    default-model: gemini-3.5-flash
+    agents:
+      analyst:
+        model: gemini-3.5-flash
+      researcher:
+        model: gemini-3.5-flash
+        grounding: google-search
+      backlog:
+        model: gemini-3.5-flash
+  ingestion:
+    webhook-token: ${LOLAE_WEBHOOK_TOKEN}         # no default on purpose — missing fails fast
+    bucket: ${LOLAE_TRANSCRIPT_BUCKET}            # per-environment GCS bucket (D10)
+    topic: ${LOLAE_TRANSCRIPTS_TOPIC:transcripts.received}
+  run:
+    subscription: ${LOLAE_RUN_SUBSCRIPTION:transcripts.received.sub}
+  pubsub:
+    auto-provision: ${LOLAE_PUBSUB_AUTO_PROVISION:false}
