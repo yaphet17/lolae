@@ -25,8 +25,8 @@ resource "google_project_service" "services" {
     "identitytoolkit.googleapis.com",
     "cloudscheduler.googleapis.com",
     "artifactregistry.googleapis.com",
+    "cloudbuild.googleapis.com",
     "iam.googleapis.com",
-    "iamcredentials.googleapis.com",
   ] : ["storage.googleapis.com"])
 
   service            = each.value

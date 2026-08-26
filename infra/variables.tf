@@ -56,9 +56,30 @@ variable "webhook_token" {
 }
 
 variable "github_repository" {
-  description = "owner/name of the GitHub repo allowed to push images via Workload Identity Federation."
+  description = "owner/name of the GitHub repo the Cloud Build trigger watches for pushes to main."
   type        = string
   default     = "yaphet17/lolae"
+}
+
+variable "github_pat" {
+  description = <<-EOT
+    GitHub personal access token (classic, `repo` scope) for the Cloud Build 2nd-gen connection.
+    Supplied out-of-band for a production apply and stored in Secret Manager, never committed. Empty
+    (the default) disables the whole Cloud Build CD block so plans stay clean before bootstrap.
+  EOT
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "github_app_installation_id" {
+  description = <<-EOT
+    Installation id of the Cloud Build GitHub App on the repo (Console → Cloud Build → repositories, or
+    the GitHub app-installation URL). Supplied out-of-band for a production apply; 0 (the default)
+    disables the Cloud Build CD block.
+  EOT
+  type        = number
+  default     = 0
 }
 
 locals {
