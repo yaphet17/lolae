@@ -1,13 +1,16 @@
-name: Build & push image
+name: Deploy (production)
 
-# Builds the api container and pushes it to Artifact Registry. Deployment (terraform apply) stays a
-# manual, local step so production secrets never enter GitHub. Requires two repo variables, set once
-# from the production terraform outputs (see infra/README.md):
+# On push to main (the production branch, D7) or manual dispatch: build the api image, push it to
+# Artifact Registry, and roll it out to Cloud Run. Infra itself (Cloud SQL, env, secrets, IAM) is
+# owned by local `terraform apply` — this workflow only swaps the running image, so no Terraform
+# state or production secrets ever live in GitHub.
+#
+# Requires two repo variables (set once from the production terraform outputs, see infra/README.md):
 #   - vars.GCP_WORKLOAD_IDENTITY_PROVIDER  (output wif_provider)
 #   - vars.GCP_DEPLOY_SA                   (output deployer_sa)
 on:
   push:
-    branches: [main, dev]
+    branches: [main]
   workflow_dispatch:
 
 env:
@@ -15,10 +18,11 @@ env:
   REGION: us-central1
   REPO: lolae
   IMAGE: api
+  SERVICE: lolae-api
 
 jobs:
-  build:
-    name: Build & push
+  deploy:
+    name: Build, push & deploy
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -45,5 +49,12 @@ jobs:
           IMAGE_URI="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}/${IMAGE}:${GITHUB_SHA}"
           docker build -t "$IMAGE_URI" .
           docker push "$IMAGE_URI"
-          echo "Pushed \`$IMAGE_URI\`" >> "$GITHUB_STEP_SUMMARY"
-          echo "Deploy it with: terraform apply -var=\"container_image=$IMAGE_URI\" ..." >> "$GITHUB_STEP_SUMMARY"
+          echo "IMAGE_URI=$IMAGE_URI" >> "$GITHUB_ENV"
+
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run services update "$SERVICE" \
+            --region "$REGION" \
+            --image "$IMAGE_URI" \
+            --quiet
+          echo "Deployed \`$IMAGE_URI\` to $SERVICE" >> "$GITHUB_STEP_SUMMARY"

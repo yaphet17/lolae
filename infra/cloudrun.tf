@@ -110,6 +110,12 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_version.db_password,
     google_secret_manager_secret_version.webhook_token,
   ]
+
+  # CI (gcloud run services update --image) owns the running image; Terraform sets it only on first
+  # create and ignores it thereafter so a later local apply doesn't revert a CI-deployed revision.
+  lifecycle {
+    ignore_changes = [template[0].containers[0].image]
+  }
 }
 
 # Public invocation; app-level auth guards the endpoints.

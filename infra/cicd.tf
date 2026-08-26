@@ -32,12 +32,28 @@ resource "google_service_account" "deployer" {
   display_name = "Lolae CI image deployer"
 }
 
-# The deployer may only push/pull images — not deploy or read data.
+# The deployer may push/pull images and roll new Cloud Run revisions — nothing else.
 resource "google_project_iam_member" "deployer_ar_writer" {
   count   = var.provision_compute ? 1 : 0
   project = var.project_id
   role    = "roles/artifactregistry.writer"
   member  = "serviceAccount:${google_service_account.deployer[0].email}"
+}
+
+# Deploy new revisions of the Cloud Run service (image swaps in CI).
+resource "google_project_iam_member" "deployer_run_developer" {
+  count   = var.provision_compute ? 1 : 0
+  project = var.project_id
+  role    = "roles/run.developer"
+  member  = "serviceAccount:${google_service_account.deployer[0].email}"
+}
+
+# A revision runs as the runtime SA, so the deployer must be allowed to act as it.
+resource "google_service_account_iam_member" "deployer_actas_runtime" {
+  count              = var.provision_compute ? 1 : 0
+  service_account_id = google_service_account.runtime[0].name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${google_service_account.deployer[0].email}"
 }
 
 # GitHub Actions running in this repo may impersonate the deployer SA.

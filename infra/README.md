@@ -44,36 +44,47 @@ terraform workspace select default
 terraform apply -var-file=environments/local.tfvars
 ```
 
-**Production** (production workspace). The image is built and pushed by **GitHub Actions** (Workload
-Identity Federation, no keys); `terraform apply` stays local so production secrets never enter GitHub.
+**Production** (production workspace). **Infra** is applied locally so production secrets and Terraform
+state stay off GitHub; **the image is built, pushed, and deployed by GitHub Actions** (Workload
+Identity Federation, no keys) on push to `main` or manual dispatch.
+
+*One-time setup:*
 
 ```bash
 cd infra
 terraform init
 terraform workspace select production || terraform workspace new production
 
-# 1. Bootstrap: APIs, Artifact Registry repo, and the WIF pool + deployer SA for CI image pushes.
+# 1. Bootstrap: APIs, Artifact Registry repo, and the WIF pool + deployer SA (image push + deploy).
 terraform apply -var-file=environments/production.tfvars \
   -target=google_project_service.services \
   -target=google_artifact_registry_repository.lolae \
   -target=google_iam_workload_identity_pool_provider.github \
   -target=google_service_account.deployer \
   -target=google_project_iam_member.deployer_ar_writer \
-  -target=google_service_account_iam_member.deployer_wif
+  -target=google_project_iam_member.deployer_run_developer \
+  -target=google_service_account_iam_member.deployer_wif \
+  -target=google_service_account_iam_member.deployer_actas_runtime
 
 # 2. Wire GitHub Actions to those identities (one time).
 gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER -b "$(terraform output -raw wif_provider)"
 gh variable set GCP_DEPLOY_SA                 -b "$(terraform output -raw deployer_sa)"
 
-# 3. Build & push the image in CI (push to main/dev, or `gh workflow run build-image.yml --ref <branch>`).
-#    Copy the pushed IMAGE_URI (…/lolae/api:<sha>) from the run summary.
-
-# 4. Full apply (db password & webhook token supplied here, never committed).
+# 3. First full apply (db password & webhook token supplied here, never committed). container_image
+#    seeds the service; CI owns the image after this (Cloud Run ignore_changes on image).
 terraform apply -var-file=environments/production.tfvars \
-  -var="container_image=<IMAGE_URI from CI>" \
+  -var="container_image=<any pushed IMAGE_URI, e.g. from a manual workflow run>" \
   -var="db_password=<generated>" \
   -var="webhook_token=<generated>"
 ```
+
+*Thereafter:*
+
+- **Ship a new image:** push to `main` (or `gh workflow run deploy.yml --ref <branch>`). The
+  [deploy workflow](../.github/workflows/deploy.yml) builds → pushes → `gcloud run services update
+  --image`. No local step.
+- **Change infra** (env, secrets, tiers, IAM): edit `.tf` and re-run the full apply from step 3. The
+  running image is preserved (ignored).
 
 The [build-image workflow](../.github/workflows/build-image.yml) builds and pushes the image on every
 push to `main`/`dev` (or manual dispatch); it never runs Terraform.

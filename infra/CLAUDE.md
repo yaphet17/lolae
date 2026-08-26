@@ -1,0 +1,56 @@
+# Project
+
+Terraform infrastructure for Lolae (hackathon MVP). Provisions the GCP footprint for the `api`
+service — Cloud Run, Cloud SQL (Postgres + pgvector), Pub/Sub, GCS, Secret Manager, Identity
+Platform, Cloud Scheduler — plus the CI/CD identities. Scope and decisions live in
+`../docs/IMPLEMENTATION_PLAN.md` (source of truth); GCP project is **Lolae / `lolae-506710`**.
+
+# Environments and state
+
+- Exactly two environments (D7): **local** (Docker Compose; only its GCS bucket is Terraform-managed,
+  D10) and **production** (`lolae-506710`).
+- **State is isolated with Terraform workspaces**: the `default` workspace holds **local**, a
+  `production` workspace holds the full production stack. **Always `terraform workspace select` the
+  right one before plan/apply** — a local apply must never touch production resources or vice versa.
+- `provision_compute=false` (local) creates only the bucket; `true` (production) creates everything.
+- `var-file`s live in `environments/` (`local.tfvars`, `production.tfvars`).
+
+# Deploy flow
+
+- **Infra** is applied **locally** with `terraform apply` (production secrets and Terraform state stay
+  off GitHub). See `README.md` for the exact commands.
+- **The image** is built, pushed, and rolled out by **GitHub Actions** (`.github/workflows/deploy.yml`)
+  on push to `main` or manual dispatch, authenticating via **Workload Identity Federation** (no keys).
+  The deploy step is a surgical `gcloud run services update --image`, so **CI owns the running image**
+  — the Cloud Run resource has `ignore_changes = [image]` so a later local apply won't revert it.
+- No console-clicked resources. Everything is code here or a documented one-time import.
+
+# Conventions
+
+- Keep variables in `variables.tf`, outputs in `outputs.tf`, providers/APIs in `main.tf`; one concern
+  per file (`cloudrun.tf`, `cloudsql.tf`, `pubsub.tf`, `iam.tf`, `secrets.tf`, `storage.tf`,
+  `identity_platform.tf`, `artifact_registry.tf`, `cicd.tf`).
+- Secrets are **never** committed — `db_password`/`webhook_token` are supplied at apply time and stored
+  in Secret Manager; their variables have no real default.
+- Gate production-only resources with `count = var.provision_compute ? 1 : 0` and reference them as
+  `resource.name[0]`.
+- Run `terraform fmt -recursive` and `terraform validate` before committing.
+
+# Workflow and change discipline
+
+- Understand scope and acceptance criteria before changing infra; resolve ambiguity first. One phase =
+  one PR (`../docs/IMPLEMENTATION_PLAN.md`).
+- `dev` is the integration branch (D7, revised): branch off `dev` with a short descriptive name and
+  open PRs against `dev` with a clear title and a body covering the change and how it was tested.
+  `main` is production and moves only on a deliberate release; both `dev` and `main` must stay
+  deployable.
+- Keep commits small and easy to review. Do not reformat unrelated files or rename/move resources
+  unless explicitly requested.
+- Do not add Claude (or any AI assistant) as a co-author: no `Co-Authored-By: Claude ...` trailer, no
+  "Generated with Claude Code" footer.
+
+# Maintaining this file
+
+When you learn something new about the infra — a convention, a gotcha, a correction — update this
+file. Keep it concise: rules, invariants, and non-obvious gotchas, not narrative that restates the
+`.tf` files.
