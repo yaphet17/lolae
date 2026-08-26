@@ -230,7 +230,7 @@ locally via Docker Compose and deployed on Cloud Run.
 5. Local dev: Docker Compose (Postgres + pgvector, Pub/Sub emulator); **real GCS** with the local-environment bucket (D10 — bucket name per environment, no filesystem fallback); README run instructions.
 6. `infra/`: **Terraform** (D6) provisioning Cloud Run, Pub/Sub topics (`transcripts.received`, `prep.tick`), Cloud SQL, per-environment GCS buckets, Secret Manager entries, Identity Platform enablement; deploy of `api` proven.
 7. Auth foundation (D8): Google Identity Platform security filter (Firebase Admin SDK `verifyIdToken`, per the `gip` POC pattern) protecting user-facing endpoints; webhook keeps its own machine bearer token.
-8. CI: Gradle build + test on PR (GitHub Actions); `main` auto-deploys (or one-command deploys) to production per D7.
+8. CI: Gradle build + test on PR (GitHub Actions). CD: **Cloud Build** builds/pushes/deploys the `api` image to Cloud Run on push to `main` per D7.
 
 **Acceptance criteria**
 - `curl -XPOST /v1/transcripts` (valid token) → 202; the run appears via `GET /v1/runs/{id}` with per-step log entries; re-POSTing the same transcript is acknowledged but creates no second run (FR-1.6).
@@ -355,6 +355,7 @@ US-3 pending-mapping is the only human touchpoint.
 | 2026-08-26 | Phase 1 started on branch `phase-1-walking-skeleton` (off `dev`) |
 | 2026-08-26 | Phase 1 **complete**: verified locally (Docker Compose) and on Cloud Run (`https://lolae-api-766191478874.us-central1.run.app`). PR #1 merged to `dev`. |
 | 2026-08-26 | Deploy/infra decisions made during Phase 1 bring-up: Terraform **workspaces** isolate state (`default`=local, `production`); **WIF** lets GitHub Actions push images (deployer SA, `artifactregistry.writer` only), `terraform apply` stays local; Dockerfile runs `java -jar` (Boot 4 layered-loader path failed); Cloud SQL pinned `edition=ENTERPRISE`; providers set `user_project_override` for Identity Platform; **Cloud Run `cpu_idle=false`** so the background Pub/Sub subscriber/publisher survive between requests. |
+| 2026-08-26 | CD moved from GitHub Actions (`deploy.yml` + WIF/deployer SA) to **Cloud Build**: a `lolae-deploy-main` trigger runs `cloudbuild.yaml` (build → push → `gcloud run services update`) on push to `main`, as a least-privilege `lolae-cloudbuild` SA, over a 2nd-gen GitHub connection (PAT in Secret Manager + GitHub App). `deploy.yml` and the WIF pool/provider + deployer SA removed; GitHub Actions now runs CI only. |
 | 2026-08-26 | Known follow-up (hardening): a run whose Pub/Sub publish fails is left orphaned because re-POST dedups on transcript hash without re-publishing — revisit under NFR-2 idempotency (Phase 3/7). |
 | 2026-08-26 | Phase 2 started on branch `phase-2-analyst-memory` (off `dev`). |
 | 2026-08-26 | **D3 transport revised** (user-confirmed): the `LanguageModel` Vertex adapter uses **ADK for Java + the Gen AI SDK** (`com.google.genai`), not Spring AI — Spring AI 2.0.1 has no Vertex Gemini module and ADK brings its own transport. Spring AI stays only for pgvector. |
