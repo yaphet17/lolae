@@ -38,4 +38,23 @@ public class TranscriptStore {
         }
         return "gs://" + properties.bucket() + "/" + objectName;
     }
+
+    /** Reads the transcript back for the pipeline (the async run only carries the URI, not the text). */
+    public String fetch(String uri) {
+        BlobId blobId = blobIdOf(uri);
+        try {
+            return new String(storage.readAllBytes(blobId), StandardCharsets.UTF_8);
+        } catch (Throwable t) {
+            throw new LolaeException("Failed to read transcript: " + t.getMessage()).set("uri", uri);
+        }
+    }
+
+    private BlobId blobIdOf(String uri) {
+        String withoutScheme = uri.startsWith("gs://") ? uri.substring("gs://".length()) : uri;
+        int slash = withoutScheme.indexOf('/');
+        if (slash < 0) {
+            throw new LolaeException("Malformed transcript URI").set("uri", uri);
+        }
+        return BlobId.of(withoutScheme.substring(0, slash), withoutScheme.substring(slash + 1));
+    }
 }

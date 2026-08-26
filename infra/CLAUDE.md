@@ -19,11 +19,24 @@ Platform, Cloud Scheduler — plus the CI/CD identities. Scope and decisions liv
 
 - **Infra** is applied **locally** with `terraform apply` (production secrets and Terraform state stay
   off GitHub). See `README.md` for the exact commands.
-- **The image** is built, pushed, and rolled out by **GitHub Actions** (`.github/workflows/deploy.yml`)
-  on push to `main` or manual dispatch, authenticating via **Workload Identity Federation** (no keys).
-  The deploy step is a surgical `gcloud run services update --image`, so **CI owns the running image**
-  — the Cloud Run resource has `ignore_changes = [image]` so a later local apply won't revert it.
-- No console-clicked resources. Everything is code here or a documented one-time import.
+- **The image** is built, pushed, and rolled out by **Cloud Build** (`../cloudbuild.yaml`, run by the
+  `lolae-deploy-main` trigger) on push to `main`. The trigger runs as the dedicated `lolae-cloudbuild`
+  SA; its deploy step is a surgical `gcloud run services update --image`, so **CD owns the running
+  image** — the Cloud Run resource has `ignore_changes = [image]` so a later local apply won't revert
+  it. Tests are not re-run in CD; they gate the PR in GitHub Actions CI (`../.github/workflows/ci.yml`).
+- Cloud Build reaches GitHub over a **2nd-gen connection** (`cloudbuildv2`): a GitHub PAT in Secret
+  Manager (`var.github_pat`) plus the Cloud Build GitHub App installation id (`var.github_app_installation_id`).
+  Both are supplied out-of-band at apply time (like `db_password`); until both are set,
+  `local.enable_cloudbuild` is false and the whole CD block is skipped, so plans stay clean. Authorizing
+  the connection is a **one-time console step** — that GitHub handshake is the only thing not in code.
+- **Gotcha (Cloud Build service agent):** the identity a v2 connection uses to read the PAT is the
+  Cloud Build **service agent** `service-<project_number>@gcp-sa-cloudbuild.iam.gserviceaccount.com`,
+  NOT the legacy build SA `<project_number>@cloudbuild.gserviceaccount.com` that
+  `google_project_service_identity("cloudbuild.googleapis.com")` returns. Grant `secretAccessor` to the
+  agent (built via `local.cloudbuild_agent`); the legacy SA yields `permission_denied` at connection
+  create. A per-secret grant to that agent also propagates slowly, so a `time_sleep` gates the
+  connection behind the grant.
+- No console-clicked *resources*. Everything is code here or a documented one-time import/handshake.
 
 # Conventions
 

@@ -1,0 +1,16 @@
+Sales call — Acme Corp (Discovery)
+Date: 2026-08-10
+Participants: Sam Rivera (AE, Lolae), Jane Doe (VP Engineering, Acme), Mark Lee (IT Security, Acme)
+
+Sam: Thanks for making time today. To start — what pushed Acme to look at a solution like ours now?
+Jane: Honestly, onboarding new engineers takes us days. Every tool has its own login and manual setup, and it's a mess. It takes us days to get someone productive.
+Sam: That's exactly the kind of friction we remove. Can you tell me a bit about the team size?
+Jane: About 200 engineers, growing fast. That's part of the pressure.
+Mark: Before we go further, I have to be direct on security. We'd need SSO before we can sign anything — SAML, ideally wired into our Okta. That's a hard requirement.
+Sam: Understood. SSO via SAML is supported, and we integrate with Okta. I'll make sure our security documentation covers it.
+Mark: Good. We'll also want your SOC 2 report for our vendor review.
+Sam: I'll send over our SOC 2 report this week.
+Jane: The other thing I'll be honest about — the price is a bit high for where we are. We like the product, but budget is tight this quarter.
+Sam: I hear you on budget. Let's get the security review moving first, and we can talk commercial structure once the team is bought in.
+Jane: That works. If SSO and the security review check out, we can bring this to our next planning cycle.
+Sam: Perfect. To recap: I'll send the SOC 2 report this week, and follow up with SSO/Okta details. Talk soon.

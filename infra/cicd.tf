@@ -1,65 +1,151 @@
-# Workload Identity Federation so GitHub Actions can push images to Artifact Registry without a
-# long-lived service-account key. The provider trusts only this repo; the deployer SA can do nothing
-# but write images.
-resource "google_iam_workload_identity_pool" "github" {
-  count                     = var.provision_compute ? 1 : 0
-  workload_identity_pool_id = "github-actions"
-  display_name              = "GitHub Actions"
-  depends_on                = [google_project_service.services]
+# CD is Cloud Build: a trigger watches `main` and runs `cloudbuild.yaml` (build image → push to
+# Artifact Registry → `gcloud run services update`) as the dedicated `lolae-cloudbuild` SA, which can do
+# nothing but write images and roll Cloud Run revisions. Cloud Build pulls source over a 2nd-gen GitHub
+# connection (`cloudbuildv2`), authenticated with a GitHub PAT in Secret Manager.
+#
+# Two values are supplied out-of-band for a production apply (like db_password), because they come from
+# a one-time GitHub-side handshake — see infra/README.md:
+#   - var.github_pat                  (a PAT with `repo` scope, stored in Secret Manager)
+#   - var.github_app_installation_id  (the Cloud Build GitHub App installation id)
+# Until both are set the whole CD block is skipped, so `terraform plan` stays clean before bootstrap.
+locals {
+  enable_cloudbuild = var.provision_compute && var.github_pat != "" && var.github_app_installation_id > 0
+
+  # The identity a 2nd-gen connection uses to read the PAT is the Cloud Build **service agent**
+  # (`service-<num>@gcp-sa-cloudbuild…`), NOT the legacy build SA (`<num>@cloudbuild.gserviceaccount.com`)
+  # that `google_project_service_identity("cloudbuild.googleapis.com")` returns — granting the latter
+  # yields a `permission_denied` on the secret at connection create. Build the agent email directly.
+  cloudbuild_agent = "serviceAccount:service-${data.google_project.this.number}@gcp-sa-cloudbuild.iam.gserviceaccount.com"
 }
 
-resource "google_iam_workload_identity_pool_provider" "github" {
-  count                              = var.provision_compute ? 1 : 0
-  workload_identity_pool_id          = google_iam_workload_identity_pool.github[0].workload_identity_pool_id
-  workload_identity_pool_provider_id = "github"
-  display_name                       = "GitHub"
+data "google_project" "this" {}
 
-  attribute_mapping = {
-    "google.subject"       = "assertion.sub"
-    "attribute.repository" = "assertion.repository"
+# ---- GitHub connection (2nd-gen) -------------------------------------------------------------------
+
+# The GitHub PAT the connection uses to read the repo. Value supplied at apply time, never committed.
+resource "google_secret_manager_secret" "github_pat" {
+  count     = local.enable_cloudbuild ? 1 : 0
+  secret_id = "lolae-github-pat"
+
+  replication {
+    auto {}
   }
-  # Only tokens from this repository may exchange for a GCP credential.
-  attribute_condition = "assertion.repository == \"${var.github_repository}\""
 
-  oidc {
-    issuer_uri = "https://token.actions.githubusercontent.com"
+  depends_on = [google_project_service.services]
+}
+
+resource "google_secret_manager_secret_version" "github_pat" {
+  count       = local.enable_cloudbuild ? 1 : 0
+  secret      = google_secret_manager_secret.github_pat[0].id
+  secret_data = var.github_pat
+}
+
+# The Cloud Build service agent (auto-created with the API) must read the PAT to drive the connection.
+resource "google_secret_manager_secret_iam_member" "cloudbuild_pat_accessor" {
+  count     = local.enable_cloudbuild ? 1 : 0
+  secret_id = google_secret_manager_secret.github_pat[0].id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = local.cloudbuild_agent
+}
+
+# A per-secret grant to a Google service agent can take a minute-plus to propagate, and the v2
+# connection validates access synchronously with only 3 retries — so create it after the grant settles.
+resource "time_sleep" "wait_for_pat_iam" {
+  count           = local.enable_cloudbuild ? 1 : 0
+  depends_on      = [google_secret_manager_secret_iam_member.cloudbuild_pat_accessor]
+  create_duration = "90s"
+}
+
+resource "google_cloudbuildv2_connection" "github" {
+  count    = local.enable_cloudbuild ? 1 : 0
+  location = var.region
+  name     = "github"
+
+  github_config {
+    app_installation_id = var.github_app_installation_id
+    authorizer_credential {
+      oauth_token_secret_version = google_secret_manager_secret_version.github_pat[0].id
+    }
   }
+
+  depends_on = [time_sleep.wait_for_pat_iam]
 }
 
-resource "google_service_account" "deployer" {
-  count        = var.provision_compute ? 1 : 0
-  account_id   = "lolae-deployer"
-  display_name = "Lolae CI image deployer"
+resource "google_cloudbuildv2_repository" "lolae" {
+  count             = local.enable_cloudbuild ? 1 : 0
+  location          = var.region
+  name              = "lolae"
+  parent_connection = google_cloudbuildv2_connection.github[0].id
+  remote_uri        = "https://github.com/${var.github_repository}.git"
 }
 
-# The deployer may push/pull images and roll new Cloud Run revisions — nothing else.
-resource "google_project_iam_member" "deployer_ar_writer" {
-  count   = var.provision_compute ? 1 : 0
+# ---- Build service account (least privilege) -------------------------------------------------------
+
+resource "google_service_account" "cloudbuild" {
+  count        = local.enable_cloudbuild ? 1 : 0
+  account_id   = "lolae-cloudbuild"
+  display_name = "Lolae Cloud Build deployer"
+}
+
+# Push/pull images.
+resource "google_project_iam_member" "cloudbuild_ar_writer" {
+  count   = local.enable_cloudbuild ? 1 : 0
   project = var.project_id
   role    = "roles/artifactregistry.writer"
-  member  = "serviceAccount:${google_service_account.deployer[0].email}"
+  member  = "serviceAccount:${google_service_account.cloudbuild[0].email}"
 }
 
-# Deploy new revisions of the Cloud Run service (image swaps in CI).
-resource "google_project_iam_member" "deployer_run_developer" {
-  count   = var.provision_compute ? 1 : 0
+# Roll new Cloud Run revisions (the `gcloud run services update --image` step).
+resource "google_project_iam_member" "cloudbuild_run_developer" {
+  count   = local.enable_cloudbuild ? 1 : 0
   project = var.project_id
   role    = "roles/run.developer"
-  member  = "serviceAccount:${google_service_account.deployer[0].email}"
+  member  = "serviceAccount:${google_service_account.cloudbuild[0].email}"
 }
 
-# A revision runs as the runtime SA, so the deployer must be allowed to act as it.
-resource "google_service_account_iam_member" "deployer_actas_runtime" {
-  count              = var.provision_compute ? 1 : 0
+# A user-specified build SA must write its own build logs (CLOUD_LOGGING_ONLY in cloudbuild.yaml).
+resource "google_project_iam_member" "cloudbuild_log_writer" {
+  count   = local.enable_cloudbuild ? 1 : 0
+  project = var.project_id
+  role    = "roles/logging.logWriter"
+  member  = "serviceAccount:${google_service_account.cloudbuild[0].email}"
+}
+
+# A revision runs as the runtime SA, so the build SA must be allowed to act as it.
+resource "google_service_account_iam_member" "cloudbuild_actas_runtime" {
+  count              = local.enable_cloudbuild ? 1 : 0
   service_account_id = google_service_account.runtime[0].name
   role               = "roles/iam.serviceAccountUser"
-  member             = "serviceAccount:${google_service_account.deployer[0].email}"
+  member             = "serviceAccount:${google_service_account.cloudbuild[0].email}"
 }
 
-# GitHub Actions running in this repo may impersonate the deployer SA.
-resource "google_service_account_iam_member" "deployer_wif" {
-  count              = var.provision_compute ? 1 : 0
-  service_account_id = google_service_account.deployer[0].name
-  role               = "roles/iam.workloadIdentityUser"
-  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github[0].name}/attribute.repository/${var.github_repository}"
+# The trigger runs builds *as* the build SA, so the Cloud Build service agent must act as it.
+resource "google_service_account_iam_member" "cloudbuild_agent_actas_build_sa" {
+  count              = local.enable_cloudbuild ? 1 : 0
+  service_account_id = google_service_account.cloudbuild[0].name
+  role               = "roles/iam.serviceAccountUser"
+  member             = local.cloudbuild_agent
+}
+
+# ---- Trigger: push to main → build + deploy --------------------------------------------------------
+
+resource "google_cloudbuild_trigger" "deploy_main" {
+  count           = local.enable_cloudbuild ? 1 : 0
+  location        = var.region
+  name            = "lolae-deploy-main"
+  description     = "Build the api image and roll it out to Cloud Run on push to main."
+  service_account = google_service_account.cloudbuild[0].id
+  filename        = "cloudbuild.yaml"
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.lolae[0].id
+    push {
+      branch = "^main$"
+    }
+  }
+
+  depends_on = [
+    google_project_iam_member.cloudbuild_log_writer,
+    google_service_account_iam_member.cloudbuild_agent_actas_build_sa,
+  ]
 }

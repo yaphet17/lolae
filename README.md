@@ -78,6 +78,7 @@ project is touched.
 
 ## Deploy (production)
 
-Terraform owns all infrastructure — see [infra/README.md](infra/README.md). CI builds and tests every
-PR; a push to `main` (the production branch) builds the image and applies Terraform via
-[.github/workflows/deploy.yml](.github/workflows/deploy.yml).
+Terraform owns all infrastructure — see [infra/README.md](infra/README.md). GitHub Actions CI builds
+and tests every PR; a push to `main` (the production branch) triggers **Cloud Build**
+([cloudbuild.yaml](cloudbuild.yaml)) to build the image, push it to Artifact Registry, and roll it out
+to Cloud Run. Infra itself is applied locally with `terraform apply`.

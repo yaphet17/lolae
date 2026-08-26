@@ -1,0 +1,47 @@
+# Cloud Build CD — on push to `main` (via the `lolae-deploy-main` trigger) build the api image, push it
+# to Artifact Registry, and roll it out to Cloud Run. Tests already gated the PR in GitHub Actions CI
+# (`.github/workflows/ci.yml`), so this pipeline is build + deploy only. It runs as the dedicated
+# `lolae-cloudbuild` service account; the final step is a surgical `gcloud run services update --image`,
+# so Cloud Build owns the running image (Cloud Run has `ignore_changes = [image]`).
+steps:
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    dir: api # Dockerfile + Gradle build context live under api/
+    args:
+      - build
+      - -t
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE}:$COMMIT_SHA
+      - .
+
+  - id: push
+    name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE}:$COMMIT_SHA
+
+  - id: deploy
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: gcloud
+    args:
+      - run
+      - services
+      - update
+      - ${_SERVICE}
+      - --region=${_REGION}
+      - --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE}:$COMMIT_SHA
+      - --quiet
+
+images:
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE}:$COMMIT_SHA
+
+substitutions:
+  _REGION: us-central1
+  _REPO: lolae
+  _IMAGE: api
+  _SERVICE: lolae-api
+
+options:
+  # A user-specified build SA cannot write to the default (legacy) logs bucket, so stream to Cloud
+  # Logging only. E2_HIGHCPU_8 keeps the Gradle image build fast.
+  logging: CLOUD_LOGGING_ONLY
+  machineType: E2_HIGHCPU_8

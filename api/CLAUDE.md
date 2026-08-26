@@ -12,7 +12,7 @@ and decisions — keep it updated).
 - PostgreSQL (+ pgvector via Spring AI vector store) with Flyway migrations; Spring Security; Bean Validation
 - Google Cloud: Pub/Sub and GCS through `spring-cloud-gcp` starters; Vertex AI (Gemini) for agents
 - Google Identity Platform (Firebase Admin SDK) for auth; MapStruct (`componentModel = "spring"`); springdoc OpenAPI
-- Agent fleet built on ADK for Java; Spring AI is the Vertex transport inside the `LanguageModel` adapter
+- Agent fleet built on ADK for Java; the Gen AI SDK (`com.google.genai`, brought by ADK) is the Vertex transport inside the `LanguageModel` adapter (D3 revised — Spring AI is *not* the chat transport; it stays only for the pgvector vector store)
 
 # Build and Test commands
 
@@ -36,7 +36,7 @@ and decisions — keep it updated).
   scheduled A6 Prep agent.
 - **Ports and adapters (SRS DC-2/DC-3)** — business logic and agents depend only on
   domain-owned interfaces; vendor SDK types never leave `integration/*`:
-  - `LanguageModel` (`ai`) → `VertexGeminiLanguageModel`; `canned` fixture adapter for tests/local
+  - `LanguageModel` (`ai`) → `VertexGeminiLanguageModel` (ADK + Gen AI SDK, `provider=vertex`-gated); `canned` fixture adapter (fixture queue — tests `enqueue` responses) for tests/local. Agents extend the `ai/Agent` base (typed contract + tracing hooks, NFR-4)
   - `TicketTracker` (`backlog`) → `JiraTicketTracker`; `log` default
   - `TeamMessenger` (`messaging`) → `SlackTeamMessenger`; `log` default
   - `MeetingSource` (`ingestion`) → `GoogleMeetMeetingSource`; `noop` default
