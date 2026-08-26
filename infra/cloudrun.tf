@@ -22,6 +22,19 @@ resource "google_cloud_run_v2_service" "api" {
         container_port = 8080
       }
 
+      # CPU always allocated (not just during requests): the single service also runs the Pub/Sub
+      # streaming-pull subscriber and publisher on background threads (D2). Without this, Cloud Run
+      # throttles CPU between requests and those threads die (dropped subscription, publisher
+      # RejectedExecutionException).
+      resources {
+        cpu_idle          = false
+        startup_cpu_boost = true
+        limits = {
+          cpu    = "1"
+          memory = "512Mi"
+        }
+      }
+
       env {
         name  = "GCP_PROJECT_ID"
         value = var.project_id
