@@ -19,6 +19,13 @@ environments (D7): **local** (Docker Compose; only its GCS bucket is cloud, D10)
 
 `provision_compute=false` (local) creates only the bucket; `true` (production) creates everything.
 
+### State isolation (workspaces)
+
+The two environments must not share Terraform state. We use workspaces: the **`default`** workspace
+holds the **local** environment (its only resource is the bucket); a **`production`** workspace holds
+the full production stack. Always `terraform workspace select` the right one before planning or
+applying, so a local apply can never touch production resources and vice versa.
+
 ## Apply
 
 Authenticate first:
@@ -28,20 +35,22 @@ gcloud auth application-default login
 gcloud config set project lolae-506710
 ```
 
-**Local bucket only:**
+**Local bucket only** (default workspace):
 
 ```bash
 cd infra
 terraform init
+terraform workspace select default
 terraform apply -var-file=environments/local.tfvars
 ```
 
-**Production** — three steps, because the Cloud Run service needs the image to already exist while
-the Artifact Registry repo that holds it is itself Terraform-managed:
+**Production** (production workspace) — three steps, because the Cloud Run service needs the image to
+already exist while the Artifact Registry repo that holds it is itself Terraform-managed:
 
 ```bash
 cd infra
 terraform init
+terraform workspace select production || terraform workspace new production
 
 # 1. Bootstrap: enable APIs + create the Artifact Registry repo.
 terraform apply -var-file=environments/production.tfvars \
