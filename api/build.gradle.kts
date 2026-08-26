@@ -34,8 +34,13 @@ dependencies {
     implementation("com.google.cloud:spring-cloud-gcp-starter-storage")
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.springframework.ai:spring-ai-starter-vector-store-pgvector")
+    implementation("com.google.firebase:firebase-admin:9.4.3")
     developmentOnly("org.springframework.boot:spring-boot-devtools")
     runtimeOnly("org.postgresql:postgresql")
+    // Cloud SQL connector: provides the SocketFactory referenced by the production JDBC URL. Inert
+    // locally/in tests (plain localhost datasource), so it needs no autoconfiguration guard.
+    runtimeOnly("com.google.cloud.sql:postgres-socket-factory:1.21.0")
+    runtimeOnly("com.google.cloud.sql:postgres-socket-factory:1.21.0")
     testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
     testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
     testImplementation("org.springframework.boot:spring-boot-starter-flyway-test")
@@ -47,6 +52,7 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-gcloud")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
+    testImplementation("com.tngtech.archunit:archunit-junit5:1.3.0")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
@@ -60,4 +66,8 @@ dependencyManagement {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showStackTraces = true
+    }
 }

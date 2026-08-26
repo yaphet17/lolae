@@ -103,7 +103,7 @@ and decisions — keep it updated).
 # Workflow and change discipline
 
 - Understand scope and acceptance criteria before writing code; resolve ambiguity before implementing behavior that could drift from intent. Scope lives in `../docs/IMPLEMENTATION_PLAN.md` — one phase = one PR.
-- Branch off `main` with a short descriptive name; open PRs against `main` with a clear title and a body covering the change and how it was tested. `main` represents the production server — it must stay deployable.
+- `dev` is the integration branch (D7, revised): branch off `dev` with a short descriptive name and open PRs against `dev` with a clear title and a body covering the change and how it was tested. `main` is production and moves only on a deliberate release; both `dev` and `main` must stay deployable.
 - Keep commits small and easy to review. Do not reformat unrelated files or rename/move public classes, packages, or resources unless explicitly requested.
 - Do not add Claude (or any AI assistant) as a co-author: no `Co-Authored-By: Claude ...` trailer, no "Generated with Claude Code" footer.
 

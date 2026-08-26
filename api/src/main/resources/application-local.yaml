@@ -1,0 +1,22 @@
+# Local profile: Postgres + pgvector and the Pub/Sub emulator via Docker Compose, but real GCS
+# against the local bucket in the actual project (D10). Requires application default credentials
+# for GCS: `gcloud auth application-default login`.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5433/lolae
+    username: lolae
+    password: lolae
+  cloud:
+    gcp:
+      project-id: lolae-506710
+      pubsub:
+        emulator-host: localhost:8089
+
+lolae:
+  auth:
+    enabled: false                                 # user endpoints open locally (no ADC gate on demo)
+  ingestion:
+    webhook-token: local-dev-token
+    bucket: ${LOLAE_TRANSCRIPT_BUCKET:lolae-506710-transcripts-local}
+  pubsub:
+    auto-provision: true                           # create topic + subscription on the emulator

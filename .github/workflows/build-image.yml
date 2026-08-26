@@ -1,0 +1,49 @@
+name: Build & push image
+
+# Builds the api container and pushes it to Artifact Registry. Deployment (terraform apply) stays a
+# manual, local step so production secrets never enter GitHub. Requires two repo variables, set once
+# from the production terraform outputs (see infra/README.md):
+#   - vars.GCP_WORKLOAD_IDENTITY_PROVIDER  (output wif_provider)
+#   - vars.GCP_DEPLOY_SA                   (output deployer_sa)
+on:
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+
+env:
+  PROJECT_ID: lolae-506710
+  REGION: us-central1
+  REPO: lolae
+  IMAGE: api
+
+jobs:
+  build:
+    name: Build & push
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # required for Workload Identity Federation
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: auth
+        name: Authenticate to Google Cloud (Workload Identity Federation)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev --quiet
+
+      - name: Build & push image
+        working-directory: api
+        run: |
+          IMAGE_URI="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}/${IMAGE}:${GITHUB_SHA}"
+          docker build -t "$IMAGE_URI" .
+          docker push "$IMAGE_URI"
+          echo "Pushed \`$IMAGE_URI\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Deploy it with: terraform apply -var=\"container_image=$IMAGE_URI\" ..." >> "$GITHUB_STEP_SUMMARY"
