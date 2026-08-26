@@ -86,6 +86,7 @@ and decisions — keep it updated).
 - JUnit 5. Testcontainers PostgreSQL (with pgvector) for integration tests. Use the `test` profile; `spring-security-test` for authenticated web-layer tests.
 - Agent tests run against the `canned` `LanguageModel` adapter with fixture responses — no network calls in tests. Side-effect ports run on their `log` adapters.
 - Every new agent or pipeline behavior gets a test proving the skip-and-log path and (where it applies) idempotency under redelivery.
+- **Tests must load the context without Google ADC** (CI has none): GCP boundaries are mocked in `TestcontainersConfiguration` (`Storage`, `PubSubTemplate`) and the Pub/Sub autoconfigs are excluded in `application-test.yaml`. Firestore autoconfig is disabled globally (`spring.cloud.gcp.firestore.enabled=false`) because `firebase-admin` drags it onto the classpath though we use Postgres. If you add a GCP starter whose autoconfig eagerly resolves credentials, mock or exclude it in the test profile, and sanity-check with `./gradlew build` under a scrubbed-credential env.
 
 # Database and migrations
 
