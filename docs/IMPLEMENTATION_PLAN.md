@@ -344,6 +344,14 @@ US-3 pending-mapping is the only human touchpoint.
 
 ---
 
+## Deferred follow-ups (revisit after all phases)
+
+Non-blocking improvements parked until the phase work is complete.
+
+| # | Item | Context |
+|---|---|---|
+| F1 | **Tighten commitment dedup in Memory (A3)** | `ProspectService` dedups commitments by exact normalized text, so re-ingesting the *same* call (or an LLM that rephrases each pass) accumulates near-duplicate commitments on the prospect. Real flows ingest each call once, so this is cosmetic — but a normalized/fuzzy or embedding-based match (like the A4 dedup) would keep the commitments ledger clean. Surfaced during the Phase 3 live smoke test. |
+
 ## Changelog
 
 | Date | Change |
