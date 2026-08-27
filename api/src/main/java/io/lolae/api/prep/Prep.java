@@ -18,6 +18,9 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.List;
 
+import static io.lolae.api.messaging.Markdown.bullets;
+import static io.lolae.api.messaging.Markdown.orDash;
+
 /**
  * A6 — the Prep agent. For a prospect with an expected follow-up, composes a pre-call prep brief
  * (FR-6.2): relationship summary, open commitments (the ledger view, US-4), unresolved objections, and
@@ -127,17 +130,5 @@ public class Prep extends Agent<PrepInput, MessageRef> {
             points.add("Update them on: " + interest.label());
         }
         return points;
-    }
-
-    private String bullets(List<String> lines) {
-        StringBuilder sb = new StringBuilder();
-        for (String line : lines) {
-            sb.append("• ").append(line).append('\n');
-        }
-        return sb.toString().stripTrailing();
-    }
-
-    private String orDash(String value) {
-        return value == null || value.isBlank() ? "—" : value;
     }
 }

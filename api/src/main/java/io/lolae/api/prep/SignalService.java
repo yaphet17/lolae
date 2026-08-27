@@ -1,5 +1,6 @@
 package io.lolae.api.prep;
 
+import io.lolae.api.messaging.Markdown;
 import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessage.Block;
 import io.lolae.api.messaging.TeamMessage.Context;
@@ -52,34 +53,43 @@ public class SignalService {
         if (jiraKey == null || jiraKey.isBlank() || prospectId == null) {
             return;
         }
-        Signal signal = signals.findByJiraKey(jiraKey).orElseGet(() -> new Signal()
-                .setJiraKey(jiraKey)
-                .setCanonicalFeature(feature)
-                .setProspectIds(new ArrayList<>()));
+        Signal signal = signals.findByJiraKey(jiraKey).orElse(null);
+        boolean isNew = signal == null;
+        if (isNew) {
+            signal = new Signal().setJiraKey(jiraKey).setCanonicalFeature(feature)
+                    .setProspectIds(new ArrayList<>());
+        }
+        boolean changed = isNew;
         if (signal.getJiraUrl() == null && jiraUrl != null) {
             signal.setJiraUrl(jiraUrl);
+            changed = true;
         }
-        if (signal.getProspectIds().contains(prospectId)) {
-            return; // already counted for this prospect — announcing stays idempotent
+        // A prospect already counted must not inflate the count, but a URL backfill above still persists.
+        if (!signal.getProspectIds().contains(prospectId)) {
+            List<UUID> ids = new ArrayList<>(signal.getProspectIds());
+            ids.add(prospectId);
+            signal.setProspectIds(ids).setCount(ids.size());
+            changed = true;
         }
-        List<UUID> ids = new ArrayList<>(signal.getProspectIds());
-        ids.add(prospectId);
-        signal.setProspectIds(ids).setCount(ids.size());
-        signals.save(signal);
+        if (changed) {
+            signals.save(signal);
+        }
     }
 
     /**
      * Posts each signal that has reached the threshold and was never announced, marking it posted so it
-     * is never re-announced (idempotent across prep ticks). Returns what was posted, for reporting/tests.
+     * is never re-announced (idempotent across prep ticks). Deliberately not one big transaction: each
+     * {@code save} commits on its own, so a failure on a later signal never rolls back a marker for a
+     * signal whose message already went out — which would re-announce it next tick (NFR-2). Returns what
+     * was posted, for reporting/tests.
      */
-    @Transactional
     public List<PostedSignal> postNewSignals() {
         List<PostedSignal> posted = new ArrayList<>();
         for (Signal signal : signals.findByCountGreaterThanEqualAndPostedAtIsNull(properties.signalThreshold())) {
             List<String> names = prospects.namesOf(signal.getProspectIds());
             MessageRef ref = messenger.post(properties.channel(), compose(signal, names));
             signal.setPostedAt(Instant.now(clock));
-            signals.save(signal);
+            signals.save(signal); // own transaction — durable before the next signal is attempted
             log.info("agent=prep signal posted feature=\"{}\" count={} key={}",
                     signal.getCanonicalFeature(), signal.getCount(), signal.getJiraKey());
             posted.add(new PostedSignal(signal.getCanonicalFeature(), signal.getCount(), names,
@@ -94,15 +104,11 @@ public class SignalService {
         blocks.add(new Section("*%s* — requested by %d prospects: %s".formatted(
                 signal.getCanonicalFeature(), signal.getCount(), String.join(", ", names))));
         if (signal.getJiraKey() != null) {
-            blocks.add(new Context("Tracking: " + link(signal.getJiraKey(), signal.getJiraUrl())));
+            blocks.add(new Context("Tracking: " + Markdown.link(signal.getJiraKey(), signal.getJiraUrl())));
         }
         String fallback = "Cross-prospect signal: %s requested by %d prospects"
                 .formatted(signal.getCanonicalFeature(), signal.getCount());
         return new TeamMessage(fallback, blocks);
-    }
-
-    private String link(String text, String url) {
-        return url == null || url.isBlank() ? text : "[" + text + "](" + url + ")";
     }
 
     /** What a signal post announced: the feature, prospect count/names, the ticket, and the message ref. */

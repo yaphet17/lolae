@@ -77,17 +77,9 @@ public class ProspectService {
     /** Prospects worth a prep brief (FR-6.2): those with an open commitment or an unresolved objection. */
     @Transactional(readOnly = true)
     public List<Prospect> prepCandidates() {
-        List<Prospect> candidates = new ArrayList<>();
-        for (Prospect prospect : prospects.findAll()) {
-            boolean hasOpenObjection = !objections
-                    .findByProspectIdAndStatus(prospect.getId(), ObjectionStatus.OPEN).isEmpty();
-            boolean hasOpenCommitment = commitments.findByProspectId(prospect.getId()).stream()
-                    .anyMatch(c -> c.getStatus() == CommitmentStatus.OPEN);
-            if (hasOpenObjection || hasOpenCommitment) {
-                candidates.add(prospect);
-            }
-        }
-        return candidates;
+        Set<UUID> ids = new LinkedHashSet<>(objections.findDistinctProspectIdsByStatus(ObjectionStatus.OPEN));
+        ids.addAll(commitments.findDistinctProspectIdsByStatus(CommitmentStatus.OPEN));
+        return prospects.findAllById(ids);
     }
 
     /** Unresolved objections for a prospect — the prep brief's "still open" list. */
