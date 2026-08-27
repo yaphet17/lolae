@@ -28,6 +28,8 @@ resource "google_project_service" "services" {
     "cloudbuild.googleapis.com",
     "aiplatform.googleapis.com",
     "iam.googleapis.com",
+    "iamcredentials.googleapis.com", # WIF token exchange (GitHub Actions → deployer SA)
+    "sts.googleapis.com",
   ] : ["storage.googleapis.com"])
 
   service            = each.value

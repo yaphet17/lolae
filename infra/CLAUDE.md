@@ -20,10 +20,15 @@ Platform, Cloud Scheduler — plus the CI/CD identities. Scope and decisions liv
 - **Infra** is applied **locally** with `terraform apply` (production secrets and Terraform state stay
   off GitHub). See `README.md` for the exact commands.
 - **The image** is built, pushed, and rolled out by **Cloud Build** (`../cloudbuild.yaml`, run by the
-  `lolae-deploy-main` trigger) on push to `main`. The trigger runs as the dedicated `lolae-cloudbuild`
-  SA; its deploy step is a surgical `gcloud run services update --image`, so **CD owns the running
-  image** — the Cloud Run resource has `ignore_changes = [image]` so a later local apply won't revert
-  it. Tests are not re-run in CD; they gate the PR in GitHub Actions CI (`../.github/workflows/ci.yml`).
+  `lolae-deploy-main` trigger). The trigger is **manual (API-invoked), not push**: on a push to `main`,
+  GitHub Actions CI (`../.github/workflows/ci.yml`) re-runs the Gradle tests and only invokes the
+  trigger (`gcloud builds triggers run lolae-deploy-main --sha=<commit>`) once they pass — so **deploy
+  is gated on green tests**. Actions authenticates keyless via **Workload Identity Federation** (pool
+  `github-actions-cd`, provider `github`) impersonating the `lolae-gha-deployer` SA; that SA can only start
+  builds and actAs the build SA (no stored key). The trigger itself still runs as the dedicated
+  `lolae-cloudbuild` SA; its deploy step is a surgical `gcloud run services update --image`, so **CD
+  owns the running image** — the Cloud Run resource has `ignore_changes = [image]` so a later local
+  apply won't revert it.
 - Cloud Build reaches GitHub over a **2nd-gen connection** (`cloudbuildv2`): a GitHub PAT in Secret
   Manager (`var.github_pat`) plus the Cloud Build GitHub App installation id (`var.github_app_installation_id`).
   Both are supplied out-of-band at apply time (like `db_password`); until both are set,

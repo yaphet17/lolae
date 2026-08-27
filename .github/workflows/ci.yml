@@ -1,10 +1,8 @@
 name: CI
 
 on:
-  pull_request:
-    branches: [dev, main]
   push:
-    branches: [dev]
+    branches: [dev, main]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -32,3 +30,72 @@ jobs:
       # Testcontainers uses the Docker daemon preinstalled on ubuntu runners.
       - name: Build and test
         run: ./gradlew --no-daemon build
+
+      # Publish the Gradle test + build reports even on failure, so a red run is
+      # inspectable from the Actions run summary without re-running locally.
+      - name: Upload test reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: api-test-reports
+          path: |
+            api/build/reports/tests/
+            api/build/test-results/
+          if-no-files-found: warn
+          retention-days: 14
+
+  deploy:
+    name: Deploy (Cloud Build)
+    needs: build
+    # Deploy only after tests pass, and only on a push to main (production).
+    # PRs and pushes to dev run `build` alone; this job is skipped.
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # mint the OIDC token that WIF exchanges for GCP creds
+    steps:
+      # Keyless auth: exchange the GitHub OIDC token for short-lived GCP creds by
+      # impersonating the lolae-gha-deployer SA. No service-account key is stored.
+      # The provider resource name and SA email come from `terraform output` —
+      # set them as repo variables (Settings → Secrets and variables → Actions → Variables).
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          project_id: lolae-506710
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      # Run the (now manual) lolae-deploy-main trigger for exactly this commit and
+      # wait for it to finish, so a failed build/deploy fails the pipeline.
+      - name: Trigger Cloud Build deploy and wait
+        run: |
+          set -euo pipefail
+          echo "Running lolae-deploy-main for ${GITHUB_SHA}"
+          build_id="$(gcloud builds triggers run lolae-deploy-main \
+            --region=us-central1 \
+            --sha="${GITHUB_SHA}" \
+            --format='value(metadata.build.id)')"
+          echo "Cloud Build id: ${build_id}"
+          echo "Logs: https://console.cloud.google.com/cloud-build/builds;region=us-central1/${build_id}?project=lolae-506710"
+
+          while true; do
+            status="$(gcloud builds describe "${build_id}" --region=us-central1 --format='value(status)')"
+            echo "status=${status}"
+            case "${status}" in
+              SUCCESS)
+                echo "Deploy succeeded."
+                exit 0
+                ;;
+              FAILURE | INTERNAL_ERROR | TIMEOUT | CANCELLED | EXPIRED)
+                echo "Deploy ended in ${status}. See the Cloud Build logs above."
+                exit 1
+                ;;
+              *)
+                sleep 10
+                ;;
+            esac
+          done
