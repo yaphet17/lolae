@@ -164,9 +164,11 @@ resource "google_cloudbuild_trigger" "deploy_main" {
 # GitHub Actions authenticates to GCP by exchanging its OIDC token for short-lived credentials on the
 # `lolae-gha-deployer` SA — no long-lived key is stored in GitHub. The pool provider trusts only tokens
 # minted by GitHub's OIDC issuer, and the attribute condition narrows that to this one repository.
+# NOTE: the pool id is `-cd` (not plain `github-actions`) because a soft-deleted `github-actions` pool
+# from an earlier apply reserves that id for ~30 days; a fresh id avoids the 409 without an import.
 resource "google_iam_workload_identity_pool" "github" {
   count                     = local.enable_cloudbuild ? 1 : 0
-  workload_identity_pool_id = "github-actions"
+  workload_identity_pool_id = "github-actions-cd"
   display_name              = "GitHub Actions"
   description               = "Keyless OIDC federation for GitHub Actions CD."
 }

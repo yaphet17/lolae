@@ -24,7 +24,7 @@ Platform, Cloud Scheduler — plus the CI/CD identities. Scope and decisions liv
   GitHub Actions CI (`../.github/workflows/ci.yml`) re-runs the Gradle tests and only invokes the
   trigger (`gcloud builds triggers run lolae-deploy-main --sha=<commit>`) once they pass — so **deploy
   is gated on green tests**. Actions authenticates keyless via **Workload Identity Federation** (pool
-  `github-actions`, provider `github`) impersonating the `lolae-gha-deployer` SA; that SA can only start
+  `github-actions-cd`, provider `github`) impersonating the `lolae-gha-deployer` SA; that SA can only start
   builds and actAs the build SA (no stored key). The trigger itself still runs as the dedicated
   `lolae-cloudbuild` SA; its deploy step is a surgical `gcloud run services update --image`, so **CD
   owns the running image** — the Cloud Run resource has `ignore_changes = [image]` so a later local
