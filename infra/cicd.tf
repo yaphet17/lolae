@@ -127,25 +127,97 @@ resource "google_service_account_iam_member" "cloudbuild_agent_actas_build_sa" {
   member             = local.cloudbuild_agent
 }
 
-# ---- Trigger: push to main → build + deploy --------------------------------------------------------
+# ---- Trigger: manual (API-invoked) build + deploy --------------------------------------------------
 
+# NOT a push trigger. A push to `main` no longer auto-deploys; instead GitHub Actions runs the Gradle
+# tests first and only then invokes this trigger (`gcloud builds triggers run lolae-deploy-main
+# --sha=<commit>`) — so deploy is gated on green tests. `source_to_build` + `git_file_source` (with no
+# `repository_event_config`) is what makes it a manual trigger over the 2nd-gen connection.
 resource "google_cloudbuild_trigger" "deploy_main" {
   count           = local.enable_cloudbuild ? 1 : 0
   location        = var.region
   name            = "lolae-deploy-main"
-  description     = "Build the api image and roll it out to Cloud Run on push to main."
+  description     = "Build the api image and roll it out to Cloud Run. Invoked by GitHub Actions CI after tests pass."
   service_account = google_service_account.cloudbuild[0].id
-  filename        = "cloudbuild.yaml"
 
-  repository_event_config {
+  source_to_build {
     repository = google_cloudbuildv2_repository.lolae[0].id
-    push {
-      branch = "^main$"
-    }
+    ref        = "refs/heads/main"
+    repo_type  = "GITHUB"
+  }
+
+  git_file_source {
+    path       = "cloudbuild.yaml"
+    repository = google_cloudbuildv2_repository.lolae[0].id
+    revision   = "refs/heads/main"
+    repo_type  = "GITHUB"
   }
 
   depends_on = [
     google_project_iam_member.cloudbuild_log_writer,
     google_service_account_iam_member.cloudbuild_agent_actas_build_sa,
   ]
+}
+
+# ---- Workload Identity Federation: GitHub Actions invokes the deploy trigger, keyless ---------------
+
+# GitHub Actions authenticates to GCP by exchanging its OIDC token for short-lived credentials on the
+# `lolae-gha-deployer` SA — no long-lived key is stored in GitHub. The pool provider trusts only tokens
+# minted by GitHub's OIDC issuer, and the attribute condition narrows that to this one repository.
+resource "google_iam_workload_identity_pool" "github" {
+  count                     = local.enable_cloudbuild ? 1 : 0
+  workload_identity_pool_id = "github-actions"
+  display_name              = "GitHub Actions"
+  description               = "Keyless OIDC federation for GitHub Actions CD."
+}
+
+resource "google_iam_workload_identity_pool_provider" "github" {
+  count                              = local.enable_cloudbuild ? 1 : 0
+  workload_identity_pool_id          = google_iam_workload_identity_pool.github[0].workload_identity_pool_id
+  workload_identity_pool_provider_id = "github"
+  display_name                       = "GitHub OIDC"
+
+  attribute_mapping = {
+    "google.subject"       = "assertion.sub"
+    "attribute.repository" = "assertion.repository"
+  }
+
+  # Only tokens issued for our repo may authenticate through this provider (defence in depth alongside
+  # the per-repo binding on the SA below).
+  attribute_condition = "assertion.repository == \"${var.github_repository}\""
+
+  oidc {
+    issuer_uri = "https://token.actions.githubusercontent.com"
+  }
+}
+
+# The identity Actions impersonates. It can start builds and act as the build SA — nothing else.
+resource "google_service_account" "gha_deployer" {
+  count        = local.enable_cloudbuild ? 1 : 0
+  account_id   = "lolae-gha-deployer"
+  display_name = "Lolae GitHub Actions deploy trigger"
+}
+
+# Let Actions runs from our repo impersonate the deployer SA via the WIF pool.
+resource "google_service_account_iam_member" "gha_deployer_wif" {
+  count              = local.enable_cloudbuild ? 1 : 0
+  service_account_id = google_service_account.gha_deployer[0].name
+  role               = "roles/iam.workloadIdentityUser"
+  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github[0].name}/attribute.repository/${var.github_repository}"
+}
+
+# Start builds (run the trigger).
+resource "google_project_iam_member" "gha_deployer_builds_editor" {
+  count   = local.enable_cloudbuild ? 1 : 0
+  project = var.project_id
+  role    = "roles/cloudbuild.builds.editor"
+  member  = "serviceAccount:${google_service_account.gha_deployer[0].email}"
+}
+
+# Running a trigger that is configured to run *as* the build SA requires actAs on that SA.
+resource "google_service_account_iam_member" "gha_deployer_actas_build_sa" {
+  count              = local.enable_cloudbuild ? 1 : 0
+  service_account_id = google_service_account.cloudbuild[0].name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${google_service_account.gha_deployer[0].email}"
 }

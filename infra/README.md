@@ -17,7 +17,7 @@ environments (D7): **local** (Docker Compose; only its GCS bucket is cloud, D10)
 | `iam.tf` | Runtime service account + least-privilege bindings |
 | `cloudrun.tf` | The single Cloud Run service (D2) |
 | `artifact_registry.tf` | Docker repository for the `api` image |
-| `cicd.tf` | Cloud Build CD: GitHub connection, build SA, push-to-main trigger |
+| `cicd.tf` | Cloud Build CD: GitHub connection, build SA, manual deploy trigger, WIF for GitHub Actions |
 
 `provision_compute=false` (local) creates only the bucket; `true` (production) creates everything.
 
@@ -47,9 +47,10 @@ terraform apply -var-file=environments/local.tfvars
 ```
 
 **Production** (production workspace). **Infra** is applied locally so production secrets and Terraform
-state stay off GitHub; **the image is built, pushed, and deployed by Cloud Build** ([`cloudbuild.yaml`](../cloudbuild.yaml),
-via the `lolae-deploy-main` trigger) on push to `main`. Tests gate the PR in GitHub Actions CI; CD is
-build + deploy only.
+state stay off GitHub; **the image is built, pushed, and deployed by Cloud Build** ([`cloudbuild.yaml`](../cloudbuild.yaml)).
+On a push to `main`, GitHub Actions CI re-runs the Gradle tests and — only if they pass — invokes the
+manual `lolae-deploy-main` trigger over keyless Workload Identity Federation; CD itself is build +
+deploy only.
 
 *One-time setup:*
 
@@ -79,14 +80,21 @@ terraform apply -var-file=environments/production.tfvars \
 # 3. Authorize the connection once in the Console (the only non-code step): Cloud Build → Repositories
 #    → the `github` connection → complete the OAuth grant. Confirm it went green:
 terraform output cloudbuild_connection   # resource name of the connection to authorize
+
+# 4. Wire GitHub Actions to GCP (keyless, WIF). Copy these two outputs into the repo's Actions
+#    *variables* (GitHub → Settings → Secrets and variables → Actions → Variables), not secrets —
+#    neither value is sensitive:
+terraform output gha_workload_identity_provider   # → repo variable GCP_WORKLOAD_IDENTITY_PROVIDER
+terraform output gha_deployer_sa                  # → repo variable GCP_DEPLOYER_SA
 ```
 
 *Thereafter:*
 
-- **Ship a new image:** push to `main`. The `lolae-deploy-main` trigger runs
+- **Ship a new image:** push to `main`. GitHub Actions CI ([`../.github/workflows/ci.yml`](../.github/workflows/ci.yml))
+  runs `./gradlew build` and, only if tests pass, invokes the `lolae-deploy-main` trigger, which runs
   [`cloudbuild.yaml`](../cloudbuild.yaml): build → push → `gcloud run services update --image`. No local
-  step. (Trigger it by hand from Console → Cloud Build → Triggers → Run, or `gcloud builds triggers run
-  lolae-deploy-main --branch=main --region=us-central1`.)
+  step. (To deploy a specific commit by hand: `gcloud builds triggers run lolae-deploy-main
+  --sha=<commit> --region=us-central1`.)
 - **Change infra** (env, secrets, tiers, IAM): edit `.tf` and re-run the full apply from step 2 (keep
   the same `-var`s). The running image is preserved (ignored).
 
