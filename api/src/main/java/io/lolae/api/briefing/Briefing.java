@@ -65,6 +65,11 @@ public class Briefing extends Agent<BriefingInput, MessageRef> {
             blocks.add(new Section(deltas));
         }
 
+        String research = researchSection(input.researchHighlights());
+        if (research != null) {
+            blocks.add(new Section(research));
+        }
+
         String actionItems = actionItemsSection(analysis);
         if (actionItems != null) {
             blocks.add(new Section(actionItems));
@@ -114,6 +119,10 @@ public class Briefing extends Agent<BriefingInput, MessageRef> {
             lines.add("Stage: " + deltas.stageFrom() + " → " + deltas.stageTo());
         }
         return lines.isEmpty() ? null : "*Since last time*\n" + bullets(lines);
+    }
+
+    private String researchSection(String highlights) {
+        return highlights == null || highlights.isBlank() ? null : "*Research*\n" + highlights;
     }
 
     private String actionItemsSection(CallAnalysis analysis) {

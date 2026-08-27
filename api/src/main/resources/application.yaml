@@ -55,6 +55,11 @@ lolae:
       default-channel: ${LOLAE_SLACK_CHANNEL:#lolae-briefings}
   briefing:
     channel: ${LOLAE_BRIEFING_CHANNEL:#lolae-briefings}
+  prep:
+    channel: ${LOLAE_BRIEFING_CHANNEL:#lolae-briefings}
+    signal-threshold: ${LOLAE_SIGNAL_THRESHOLD:3}
+    topic: ${LOLAE_PREP_TOPIC:prep.tick}
+    subscription: ${LOLAE_PREP_SUBSCRIPTION:prep.tick.sub}
   meet:
     provider: ${LOLAE_MEET_PROVIDER:noop}         # meet | noop
   ai:

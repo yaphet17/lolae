@@ -18,6 +18,10 @@ import io.lolae.api.prospect.MemoryInput;
 import io.lolae.api.prospect.MemoryResult;
 import io.lolae.api.prospect.Prospect;
 import io.lolae.api.prospect.ProspectService;
+import io.lolae.api.prep.SignalService;
+import io.lolae.api.research.ResearchInput;
+import io.lolae.api.research.ResearchResult;
+import io.lolae.api.research.Researcher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -44,23 +48,27 @@ public class Orchestrator {
     private final Analyst analyst;
     private final MemoryAgent memoryAgent;
     private final ProspectService prospectService;
+    private final Researcher researcher;
     private final Backlog backlog;
     private final Briefing briefing;
+    private final SignalService signalService;
     private final TicketTracker tickets;
     private final TeamMessenger messenger;
     private final ObjectMapper objectMapper;
 
     public Orchestrator(ActionLedger ledger, TranscriptStore transcriptStore, Analyst analyst,
-                        MemoryAgent memoryAgent, ProspectService prospectService, Backlog backlog,
-                        Briefing briefing, TicketTracker tickets, TeamMessenger messenger,
-                        ObjectMapper objectMapper) {
+                        MemoryAgent memoryAgent, ProspectService prospectService, Researcher researcher,
+                        Backlog backlog, Briefing briefing, SignalService signalService,
+                        TicketTracker tickets, TeamMessenger messenger, ObjectMapper objectMapper) {
         this.ledger = ledger;
         this.transcriptStore = transcriptStore;
         this.analyst = analyst;
         this.memoryAgent = memoryAgent;
         this.prospectService = prospectService;
+        this.researcher = researcher;
         this.backlog = backlog;
         this.briefing = briefing;
+        this.signalService = signalService;
         this.tickets = tickets;
         this.messenger = messenger;
         this.objectMapper = objectMapper;
@@ -70,11 +78,12 @@ public class Orchestrator {
         List<String> skipped = new ArrayList<>();
         CallAnalysis analysis = analyze(run, skipped);
         MemoryResult memory = remember(run, analysis, skipped);
-        research(run);
         Prospect prospect = memory == null ? null
                 : prospectService.find(memory.prospectId()).orElse(null);
+        ResearchResult research = research(run, analysis, prospect, skipped);
         BacklogResult backlogResult = groom(run, analysis, prospect, skipped);
-        brief(run, analysis, memory, prospect, backlogResult, skipped);
+        recordSignals(run, prospect, backlogResult);
+        brief(run, analysis, memory, prospect, backlogResult, research, skipped);
     }
 
     /** A1 Analyst: transcript → structured CallAnalysis, stored on the run. */
@@ -123,10 +132,58 @@ public class Orchestrator {
         }
     }
 
-    /** A2 Researcher: stub until Phase 4 (grounded research); recorded so the pipeline shape stays visible. */
-    private void research(Run run) {
-        ledger.record(run, PipelineAgent.RESEARCHER, ActionType.AGENT_STEP, ActionStatus.SUCCEEDED,
-                null, JsonMap.of("note", "stub step"), false);
+    /**
+     * A2 Researcher: grounded research on the prospect company (FR-3), merged onto the profile. A company
+     * that cannot be identified is skipped, not failed (FR-3.3) — a normal SUCCEEDED step with nothing
+     * written; only a thrown error counts as a skipped-and-logged failure (NFR-3).
+     */
+    private ResearchResult research(Run run, CallAnalysis analysis, Prospect prospect, List<String> skipped) {
+        if (analysis == null || prospect == null) {
+            ledger.record(run, PipelineAgent.RESEARCHER, ActionType.AGENT_STEP, ActionStatus.SKIPPED,
+                    null, JsonMap.of("reason", analysis == null ? "no analysis" : "no prospect"), false);
+            return null;
+        }
+        try {
+            ResearchResult result = researcher.invoke(new ResearchInput(prospect.getName(), analysis.topics()));
+            if (!result.identified()) {
+                ledger.record(run, PipelineAgent.RESEARCHER, ActionType.AGENT_STEP, ActionStatus.SUCCEEDED,
+                        null, JsonMap.of("identified", false), false);
+                log.info("run={} agent=researcher step=succeeded identified=false", run.getId());
+                return result;
+            }
+            prospectService.attachResearch(prospect.getId(), result.highlights(), result.sources());
+            ledger.record(run, PipelineAgent.RESEARCHER, ActionType.AGENT_STEP, ActionStatus.SUCCEEDED,
+                    null, JsonMap.of("identified", true).and("sources", result.sources().size()), false);
+            log.info("run={} agent=researcher step=succeeded sources={}", run.getId(), result.sources().size());
+            return result;
+        } catch (Throwable t) {
+            ledger.record(run, PipelineAgent.RESEARCHER, ActionType.AGENT_STEP, ActionStatus.SKIPPED,
+                    null, JsonMap.of("error", t.getClass().getSimpleName()), false);
+            log.warn("run={} agent=researcher step=skipped reason={}", run.getId(), t.toString());
+            skipped.add("Researcher");
+            return null;
+        }
+    }
+
+    /**
+     * Records each prospect's demand for the tickets A4 filed/updated this run, feeding the cross-prospect
+     * signal count (FR-6.3). Best-effort: a signal-store hiccup must never fail the pipeline.
+     */
+    private void recordSignals(Run run, Prospect prospect, BacklogResult backlogResult) {
+        if (prospect == null || backlogResult == null) {
+            return;
+        }
+        for (BacklogResult.TicketOutcome outcome : backlogResult.outcomes()) {
+            if (outcome.action() == BacklogResult.Action.SKIPPED || outcome.key() == null) {
+                continue;
+            }
+            try {
+                signalService.recordDemand(outcome.key(), outcome.url(), outcome.feature(), prospect.getId());
+            } catch (Throwable t) {
+                log.warn("run={} agent=backlog signal recordDemand failed key={}: {}",
+                        run.getId(), outcome.key(), t.toString());
+            }
+        }
     }
 
     /** A4 Backlog: dedup-aware Jira grooming; each create/comment is a ledger side effect (FR-5.1, NFR-2). */
@@ -176,15 +233,16 @@ public class Orchestrator {
 
     /** A5 Briefing: post one Slack briefing per run; the ledger guard makes redelivery a no-op (NFR-2). */
     private void brief(Run run, CallAnalysis analysis, MemoryResult memory, Prospect prospect,
-                       BacklogResult backlogResult, List<String> skipped) {
+                       BacklogResult backlogResult, ResearchResult research, List<String> skipped) {
         if (ledger.hasSucceeded(run, ActionType.SLACK_POST)) {
             log.info("run={} agent=briefing already posted — skipping redelivered briefing", run.getId());
             return;
         }
         try {
             Deltas deltas = memory == null ? null : memory.deltas();
+            String researchHighlights = research != null && research.identified() ? research.highlights() : null;
             MessageRef ref = briefing.invoke(
-                    new BriefingInput(prospect, analysis, deltas, backlogResult, skipped));
+                    new BriefingInput(prospect, analysis, deltas, backlogResult, researchHighlights, skipped));
             ledger.record(run, PipelineAgent.BRIEFING, ActionType.SLACK_POST, ActionStatus.SUCCEEDED,
                     ref.ref(), JsonMap.of("channel", ref.channel()).and("url", ref.url()), messenger.simulated());
             log.info("run={} agent=briefing step=succeeded channel={}", run.getId(), ref.channel());

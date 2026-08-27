@@ -1,8 +1,6 @@
 name: CI
 
-on:
-  push:
-    branches: [dev, main]
+on: [push]
 
 concurrency:
   group: ci-${{ github.ref }}

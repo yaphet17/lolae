@@ -3,6 +3,7 @@ package io.lolae.api.prospect;
 import io.lolae.api.analysis.CallAnalysis;
 import io.lolae.api.analysis.CallType;
 import io.lolae.api.analysis.Party;
+import io.lolae.api.common.jpa.JsonMap;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,6 +45,73 @@ public class ProspectService {
     @Transactional(readOnly = true)
     public Optional<Prospect> find(UUID id) {
         return prospects.findById(id);
+    }
+
+    /**
+     * Merges the Researcher's grounded findings into the profile (FR-3.2): stores the highlights and
+     * unions the source URLs onto {@code research_sources}, never overwriting prior research. Only
+     * sourced research is written (the Researcher returns not-identified when it has no sources).
+     */
+    @Transactional
+    public void attachResearch(UUID prospectId, String highlights, List<String> sources) {
+        Prospect prospect = prospects.findById(prospectId).orElseThrow(
+                () -> new IllegalStateException("Prospect not found for research: " + prospectId));
+
+        JsonMap firmographics = prospect.getFirmographics() == null ? new JsonMap() : prospect.getFirmographics();
+        if (highlights != null && !highlights.isBlank()) {
+            firmographics.put("researchHighlights", highlights);
+        }
+        prospect.setFirmographics(firmographics);
+
+        Set<String> known = new LinkedHashSet<>(prospect.getResearchSources());
+        List<String> merged = new ArrayList<>(prospect.getResearchSources());
+        for (String source : sources) {
+            if (source != null && !source.isBlank() && known.add(source)) {
+                merged.add(source);
+            }
+        }
+        prospect.setResearchSources(merged);
+        prospects.save(prospect);
+    }
+
+    /** Prospects worth a prep brief (FR-6.2): those with an open commitment or an unresolved objection. */
+    @Transactional(readOnly = true)
+    public List<Prospect> prepCandidates() {
+        List<Prospect> candidates = new ArrayList<>();
+        for (Prospect prospect : prospects.findAll()) {
+            boolean hasOpenObjection = !objections
+                    .findByProspectIdAndStatus(prospect.getId(), ObjectionStatus.OPEN).isEmpty();
+            boolean hasOpenCommitment = commitments.findByProspectId(prospect.getId()).stream()
+                    .anyMatch(c -> c.getStatus() == CommitmentStatus.OPEN);
+            if (hasOpenObjection || hasOpenCommitment) {
+                candidates.add(prospect);
+            }
+        }
+        return candidates;
+    }
+
+    /** Unresolved objections for a prospect — the prep brief's "still open" list. */
+    @Transactional(readOnly = true)
+    public List<Objection> openObjections(UUID prospectId) {
+        return objections.findByProspectIdAndStatus(prospectId, ObjectionStatus.OPEN);
+    }
+
+    /** Open commitments for a prospect — the commitments-ledger view surfaced in prep briefs (US-4). */
+    @Transactional(readOnly = true)
+    public List<Commitment> openCommitments(UUID prospectId) {
+        return commitments.findByProspectId(prospectId).stream()
+                .filter(c -> c.getStatus() == CommitmentStatus.OPEN)
+                .toList();
+    }
+
+    /** Display names for a set of prospect ids, in the given order, skipping any that no longer exist. */
+    @Transactional(readOnly = true)
+    public List<String> namesOf(List<UUID> ids) {
+        List<String> names = new ArrayList<>();
+        for (UUID id : ids) {
+            prospects.findById(id).ifPresent(p -> names.add(p.getName()));
+        }
+        return names;
     }
 
     @Transactional

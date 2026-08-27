@@ -5,17 +5,23 @@ import com.google.adk.models.LlmRequest;
 import com.google.adk.models.LlmResponse;
 import com.google.genai.Client;
 import com.google.genai.types.Content;
-import com.google.genai.types.ContentEmbedding;
 import com.google.genai.types.EmbedContentResponse;
 import com.google.genai.types.GenerateContentConfig;
+import com.google.genai.types.GoogleSearch;
+import com.google.genai.types.GroundingChunk;
+import com.google.genai.types.GroundingMetadata;
 import com.google.genai.types.Part;
+import com.google.genai.types.Tool;
 import io.lolae.api.ai.LanguageModel;
 import io.lolae.api.common.exception.LolaeException;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The Vertex Gemini adapter for the {@link LanguageModel} port (D3): the fleet's agents run on Google
@@ -53,10 +59,13 @@ public class VertexGeminiLanguageModel implements LanguageModel {
 
     @Override
     public Grounded generateGrounded(String model, String prompt) {
-        // Google-Search grounding + source-URL extraction lands with the Researcher (Phase 4, FR-3);
-        // for now this returns the model text with no sources.
-        String text = generateText(model, prompt, GenerateContentConfig.builder().build());
-        return new Grounded(text, List.of());
+        // Google Search grounding is mandatory for the Researcher (FR-3.1): the googleSearch tool makes
+        // Gemini search the web and return grounding metadata, from which we lift the source URLs (FR-3.2).
+        GenerateContentConfig config = GenerateContentConfig.builder()
+                .tools(Tool.builder().googleSearch(GoogleSearch.builder().build()).build())
+                .build();
+        LlmResponse response = generate(model, prompt, config);
+        return new Grounded(textOf(response), sourcesOf(response));
     }
 
     @Override
@@ -74,14 +83,32 @@ public class VertexGeminiLanguageModel implements LanguageModel {
     }
 
     private String generateText(String model, String prompt, GenerateContentConfig config) {
+        return textOf(generate(model, prompt, config));
+    }
+
+    private LlmResponse generate(String model, String prompt, GenerateContentConfig config) {
         Gemini gemini = new Gemini(model, client);
         LlmRequest request = LlmRequest.builder()
                 .model(model)
                 .contents(List.of(Content.fromParts(Part.fromText(prompt))))
                 .config(config)
                 .build();
-        LlmResponse response = gemini.generateContent(request, false).blockingLast();
-        return textOf(response);
+        return gemini.generateContent(request, false).blockingLast();
+    }
+
+    /** Source URLs from the grounding metadata (FR-3.2), de-duplicated in first-seen order. */
+    private List<String> sourcesOf(LlmResponse response) {
+        Set<String> urls = new LinkedHashSet<>();
+        response.groundingMetadata()
+                .flatMap(GroundingMetadata::groundingChunks)
+                .ifPresent(chunks -> {
+                    for (GroundingChunk chunk : chunks) {
+                        chunk.web().flatMap(web -> web.uri())
+                                .filter(uri -> !uri.isBlank())
+                                .ifPresent(urls::add);
+                    }
+                });
+        return new ArrayList<>(urls);
     }
 
     private String textOf(LlmResponse response) {
