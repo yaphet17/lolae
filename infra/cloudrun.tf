@@ -78,7 +78,7 @@ resource "google_cloud_run_v2_service" "api" {
       }
       env {
         name  = "LOLAE_AI_PROVIDER"
-        value = "canned"
+        value = "vertex"
       }
       env {
         name  = "LOLAE_MEET_PROVIDER"
