@@ -26,6 +26,7 @@ resource "google_project_service" "services" {
     "cloudscheduler.googleapis.com",
     "artifactregistry.googleapis.com",
     "cloudbuild.googleapis.com",
+    "aiplatform.googleapis.com",
     "iam.googleapis.com",
   ] : ["storage.googleapis.com"])
 

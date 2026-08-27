@@ -22,4 +22,10 @@ public class JsonMap extends LinkedHashMap<String, Object> {
         map.put(key, value);
         return map;
     }
+
+    /** Adds another entry and returns {@code this} for building a small detail map inline. */
+    public JsonMap and(String key, Object value) {
+        put(key, value);
+        return this;
+    }
 }

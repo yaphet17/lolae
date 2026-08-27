@@ -35,24 +35,36 @@ lolae:
   # User auth (D8) — verified Identity Platform ID token required on user-facing endpoints.
   auth:
     enabled: ${LOLAE_AUTH_ENABLED:true}
-  # Port adapter selection (§2.1). Phase 1 ships only the log/noop/canned adapters.
+  # DRY_RUN (FR-5.3, DC-3): with the default log providers this alone makes A4/A5 record simulated
+  # ledger actions and perform no external calls. Going live means setting the providers below.
+  dry-run: ${DRY_RUN:false}
+  # Port adapter selection (§2.1). Vendor settings are read only when their provider is selected;
+  # secrets come from the environment (empty otherwise) and the vendor adapter fails fast if blank.
   tickets:
     provider: ${LOLAE_TICKETS_PROVIDER:log}       # jira | log
+    jira:
+      base-url: ${LOLAE_JIRA_BASE_URL:}
+      email: ${LOLAE_JIRA_EMAIL:}
+      api-token: ${LOLAE_JIRA_API_TOKEN:}
+      project-key: ${LOLAE_JIRA_PROJECT_KEY:}
+      default-issue-type: ${LOLAE_JIRA_ISSUE_TYPE:Task}
   messenger:
     provider: ${LOLAE_MESSENGER_PROVIDER:log}     # slack | log
+    slack:
+      token: ${LOLAE_SLACK_TOKEN:}
+      default-channel: ${LOLAE_SLACK_CHANNEL:#lolae-briefings}
+  briefing:
+    channel: ${LOLAE_BRIEFING_CHANNEL:#lolae-briefings}
   meet:
     provider: ${LOLAE_MEET_PROVIDER:noop}         # meet | noop
   ai:
     provider: ${LOLAE_AI_PROVIDER:canned}         # vertex | canned
-    default-model: gemini-3.5-flash
+    # Must be a Gemini model Vertex serves in your region (e.g. gemini-2.0-flash, gemini-2.5-flash).
+    # Overridable per environment via LOLAE_AI_MODEL; agents inherit this unless they set their own.
+    default-model: ${LOLAE_AI_MODEL:gemini-2.0-flash}
     agents:
-      analyst:
-        model: gemini-3.5-flash
       researcher:
-        model: gemini-3.5-flash
         grounding: google-search
-      backlog:
-        model: gemini-3.5-flash
     # Vertex transport (D3) — used only when provider=vertex; credentials come from ADC on Cloud Run.
     vertex:
       project-id: ${GCP_PROJECT_ID:lolae-506710}

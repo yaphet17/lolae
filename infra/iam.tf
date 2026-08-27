@@ -30,6 +30,14 @@ resource "google_project_iam_member" "firebase_auth_viewer" {
   member  = local.runtime_sa
 }
 
+# Vertex AI (Gemini) access for the agent fleet when LOLAE_AI_PROVIDER=vertex.
+resource "google_project_iam_member" "vertex_ai_user" {
+  count   = var.provision_compute ? 1 : 0
+  project = var.project_id
+  role    = "roles/aiplatform.user"
+  member  = local.runtime_sa
+}
+
 # Object-level access on just the transcripts bucket.
 resource "google_storage_bucket_iam_member" "transcripts_object_admin" {
   count  = var.provision_compute ? 1 : 0
@@ -49,6 +57,20 @@ resource "google_secret_manager_secret_iam_member" "webhook_token_accessor" {
 resource "google_secret_manager_secret_iam_member" "db_password_accessor" {
   count     = var.provision_compute ? 1 : 0
   secret_id = google_secret_manager_secret.db_password[0].id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = local.runtime_sa
+}
+
+resource "google_secret_manager_secret_iam_member" "jira_token_accessor" {
+  count     = var.provision_compute ? 1 : 0
+  secret_id = google_secret_manager_secret.jira_token[0].id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = local.runtime_sa
+}
+
+resource "google_secret_manager_secret_iam_member" "slack_token_accessor" {
+  count     = var.provision_compute ? 1 : 0
+  secret_id = google_secret_manager_secret.slack_token[0].id
   role      = "roles/secretmanager.secretAccessor"
   member    = local.runtime_sa
 }
