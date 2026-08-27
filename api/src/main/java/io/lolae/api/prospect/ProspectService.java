@@ -47,6 +47,26 @@ public class ProspectService {
         return prospects.findById(id);
     }
 
+    /** Prospect list / autocomplete (FR-7): all prospects by name, or those whose name matches {@code q}. */
+    @Transactional(readOnly = true)
+    public List<Prospect> list(String q) {
+        return q == null || q.isBlank()
+                ? prospects.findByOrderByNameAsc()
+                : prospects.findByNameContainingIgnoreCaseOrderByNameAsc(q.trim());
+    }
+
+    /** All objections for a prospect (any status) — the prospect-detail objection list. */
+    @Transactional(readOnly = true)
+    public List<Objection> objectionsFor(UUID prospectId) {
+        return objections.findByProspectId(prospectId);
+    }
+
+    /** All commitments for a prospect (any status) — the commitments-ledger view (US-4/US-7). */
+    @Transactional(readOnly = true)
+    public List<Commitment> commitmentsFor(UUID prospectId) {
+        return commitments.findByProspectId(prospectId);
+    }
+
     /**
      * Merges the Researcher's grounded findings into the profile (FR-3.2): stores the highlights and
      * unions the source URLs onto {@code research_sources}, never overwriting prior research. Only

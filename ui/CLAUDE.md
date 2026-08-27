@@ -88,6 +88,13 @@ URLs client-side.
 - Save validation screenshots in `./local` at the project root for reference.
 - Ensure new behavior is covered by appropriate tests when the change introduces logic that should not rely only on visual validation.
 
+# App-shape notes (as built)
+
+- The app is a **SPA** (`ssr: false`): Google Identity Platform auth and ID-token issuance are entirely client-side (Firebase JS SDK), so protected content is not server-rendered. The `authenticated` middleware runs client-side and can rely on the auth store being `ready` because `app/plugins/01.firebase.client.ts` awaits the first `onAuthStateChanged` before the app mounts.
+- Tailwind is configured with `tailwindcss: { cssPath: false }`; the `@tailwind` directives and the shared component classes (`.card`, `.btn-primary`, `.input`, …) live in `app/main.css`. The build logs "No Tailwind CSS file found. Skipping…" — that refers to the module's own injected file and is expected, not an error.
+- Component auto-import uses the default path prefix. Shared shell components live under `app/components/app/` so they resolve cleanly (`app/components/app/Header.vue` → `<AppHeader>`); domain components collapse the repeated segment (`prospect/ProspectCard.vue` → `<ProspectCard>`, `run/Timeline.vue` → `<RunTimeline>`).
+- Firebase/GIP config comes from `NUXT_PUBLIC_FIREBASE_*` public runtime config; with no valid `FIREBASE_API_KEY` the client SDK cannot initialize, so a running app needs those set even though `npm run build`/`typecheck`/`lint` do not.
+
 # Configuration and Environment notes
 
 - Exactly two environments: **local** (dev server against the local `api` backend) and **production** (Cloud Run, GCP project `lolae-506710`). Environment variables live in the root `.env` file; `API_BASE_URL` can be overridden there to point at a different backend.

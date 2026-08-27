@@ -1,0 +1,105 @@
+// Domain types mirroring the api's response models (io.lolae.api.*). Kept in sync with the backend
+// DTOs by hand — the UI is read-mostly, so these track the read/upload endpoints only.
+
+export type RunStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'PENDING_MAPPING'
+export type RunSource = 'WEBHOOK' | 'UPLOAD' | 'MEET'
+export type ActionStatus = 'SUCCEEDED' | 'SKIPPED' | 'FAILED'
+export type PipelineAgent = 'ORCHESTRATOR' | 'ANALYST' | 'RESEARCHER' | 'MEMORY' | 'BACKLOG' | 'BRIEFING' | 'PREP'
+export type ActionType = 'AGENT_STEP' | 'JIRA_CREATE' | 'JIRA_UPDATE' | 'SLACK_POST' | 'PROFILE_WRITE'
+export type ObjectionStatus = 'OPEN' | 'RESOLVED'
+export type CommitmentStatus = 'OPEN' | 'KEPT' | 'BROKEN'
+
+export interface ProspectSummary {
+  id: string
+  name: string
+  slug: string
+  stage: string | null
+  dealHealth: string | null
+  updatedAt: string
+}
+
+export interface ContactView {
+  name: string | null
+  role: string | null
+}
+
+export interface FeatureInterestView {
+  label: string
+  quote: string | null
+}
+
+export interface ObjectionView {
+  type: string
+  quote: string
+  status: ObjectionStatus
+}
+
+export interface CommitmentView {
+  madeBy: string
+  text: string
+  dueHint: string | null
+  status: CommitmentStatus
+}
+
+export interface RunSummary {
+  id: string
+  status: RunStatus
+  source: RunSource
+  prospectId: string | null
+  occurredAt: string | null
+  createdAt: string
+}
+
+export interface ProspectDetail {
+  id: string
+  name: string
+  slug: string
+  stage: string | null
+  dealHealth: string | null
+  researchHighlights: string | null
+  researchSources: string[]
+  topics: string[]
+  contacts: ContactView[]
+  featureInterests: FeatureInterestView[]
+  objections: ObjectionView[]
+  commitments: CommitmentView[]
+  runs: RunSummary[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ActionView {
+  agent: PipelineAgent
+  type: ActionType
+  status: ActionStatus
+  ref: string | null
+  url: string | null
+  simulated: boolean
+  at: string
+}
+
+export interface RunDetail {
+  id: string
+  status: RunStatus
+  source: RunSource
+  prospectId: string | null
+  occurredAt: string | null
+  createdAt: string
+  updatedAt: string
+  actions: ActionView[]
+}
+
+export interface UploadRequest {
+  content: string
+  prospectSlug?: string
+  occurredAt?: string
+}
+
+export interface AcceptedResponse {
+  runId: string
+}
+
+export interface PrepSummary {
+  briefs: number
+  signals: number
+}
