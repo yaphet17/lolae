@@ -2,62 +2,83 @@ package io.lolae.api.run;
 
 import io.lolae.api.analysis.Analyst;
 import io.lolae.api.analysis.CallAnalysis;
+import io.lolae.api.backlog.Backlog;
+import io.lolae.api.backlog.BacklogInput;
+import io.lolae.api.backlog.BacklogResult;
+import io.lolae.api.backlog.TicketTracker;
+import io.lolae.api.briefing.Briefing;
+import io.lolae.api.briefing.BriefingInput;
 import io.lolae.api.common.jpa.JsonMap;
 import io.lolae.api.ingestion.TranscriptStore;
+import io.lolae.api.messaging.TeamMessenger;
+import io.lolae.api.messaging.TeamMessenger.MessageRef;
+import io.lolae.api.prospect.Deltas;
 import io.lolae.api.prospect.MemoryAgent;
 import io.lolae.api.prospect.MemoryInput;
 import io.lolae.api.prospect.MemoryResult;
+import io.lolae.api.prospect.Prospect;
+import io.lolae.api.prospect.ProspectService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 /**
  * A0 — the deterministic pipeline (§2.3). The step order is fixed by the SRS, so orchestration is plain
  * Java, not an LLM decision. Each step is isolated in its own try/catch: one failing agent is recorded
- * SKIPPED and the run continues (skip-and-log, NFR-3). Phase 2 wires the real A1 Analyst and A3 Memory;
- * A2 Researcher, A4 Backlog, and A5 Briefing remain stub steps until their phases.
+ * SKIPPED and the run continues (skip-and-log, NFR-3). Phase 3 wires the real A4 Backlog and A5 Briefing
+ * onto Phase 2's A1 Analyst and A3 Memory; A2 Researcher remains a stub until Phase 4. Every side effect
+ * consults the ledger first so Pub/Sub redelivery never double-acts (NFR-2).
  */
 @Component
 public class Orchestrator {
 
     private static final Logger log = LoggerFactory.getLogger(Orchestrator.class);
 
-    /** Steps not yet implemented — recorded so the ledger and run record show the full pipeline shape. */
-    private static final List<PipelineAgent> STUB_STEPS = List.of(
-            PipelineAgent.RESEARCHER,
-            PipelineAgent.BACKLOG,
-            PipelineAgent.BRIEFING);
-
     private final ActionLedger ledger;
     private final TranscriptStore transcriptStore;
     private final Analyst analyst;
     private final MemoryAgent memoryAgent;
+    private final ProspectService prospectService;
+    private final Backlog backlog;
+    private final Briefing briefing;
+    private final TicketTracker tickets;
+    private final TeamMessenger messenger;
     private final ObjectMapper objectMapper;
 
     public Orchestrator(ActionLedger ledger, TranscriptStore transcriptStore, Analyst analyst,
-                        MemoryAgent memoryAgent, ObjectMapper objectMapper) {
+                        MemoryAgent memoryAgent, ProspectService prospectService, Backlog backlog,
+                        Briefing briefing, TicketTracker tickets, TeamMessenger messenger,
+                        ObjectMapper objectMapper) {
         this.ledger = ledger;
         this.transcriptStore = transcriptStore;
         this.analyst = analyst;
         this.memoryAgent = memoryAgent;
+        this.prospectService = prospectService;
+        this.backlog = backlog;
+        this.briefing = briefing;
+        this.tickets = tickets;
+        this.messenger = messenger;
         this.objectMapper = objectMapper;
     }
 
     public void execute(Run run) {
-        CallAnalysis analysis = analyze(run);
-        remember(run, analysis);
-        for (PipelineAgent agent : STUB_STEPS) {
-            ledger.record(run, agent, ActionType.AGENT_STEP, ActionStatus.SUCCEEDED,
-                    null, JsonMap.of("note", "stub step"), false);
-        }
+        List<String> skipped = new ArrayList<>();
+        CallAnalysis analysis = analyze(run, skipped);
+        MemoryResult memory = remember(run, analysis, skipped);
+        research(run);
+        Prospect prospect = memory == null ? null
+                : prospectService.find(memory.prospectId()).orElse(null);
+        BacklogResult backlogResult = groom(run, analysis, prospect, skipped);
+        brief(run, analysis, memory, prospect, backlogResult, skipped);
     }
 
     /** A1 Analyst: transcript → structured CallAnalysis, stored on the run. */
-    private CallAnalysis analyze(Run run) {
+    private CallAnalysis analyze(Run run, List<String> skipped) {
         try {
             String transcript = transcriptStore.fetch(run.getTranscriptUri());
             CallAnalysis analysis = analyst.invoke(transcript);
@@ -70,16 +91,18 @@ public class Orchestrator {
             ledger.record(run, PipelineAgent.ANALYST, ActionType.AGENT_STEP, ActionStatus.SKIPPED,
                     null, JsonMap.of("error", t.getClass().getSimpleName()), false);
             log.warn("run={} agent=analyst step=skipped reason={}", run.getId(), t.toString());
+            skipped.add("Analyst");
             return null;
         }
     }
 
     /** A3 Memory: merge the call into the prospect profile and record the deltas (skip if no analysis). */
-    private void remember(Run run, CallAnalysis analysis) {
+    private MemoryResult remember(Run run, CallAnalysis analysis, List<String> skipped) {
         if (analysis == null) {
             ledger.record(run, PipelineAgent.MEMORY, ActionType.PROFILE_WRITE, ActionStatus.SKIPPED,
                     null, JsonMap.of("reason", "no analysis"), false);
-            return;
+            skipped.add("Memory");
+            return null;
         }
         try {
             MemoryResult result = memoryAgent.invoke(
@@ -90,10 +113,85 @@ public class Orchestrator {
                     result.prospectId().toString(), JsonMap.of("firstRun", result.deltas().firstRun()), false);
             log.info("run={} agent=memory step=succeeded prospect={} firstRun={}",
                     run.getId(), result.prospectId(), result.deltas().firstRun());
+            return result;
         } catch (Throwable t) {
             ledger.record(run, PipelineAgent.MEMORY, ActionType.PROFILE_WRITE, ActionStatus.SKIPPED,
                     null, JsonMap.of("error", t.getClass().getSimpleName()), false);
             log.warn("run={} agent=memory step=skipped reason={}", run.getId(), t.toString());
+            skipped.add("Memory");
+            return null;
+        }
+    }
+
+    /** A2 Researcher: stub until Phase 4 (grounded research); recorded so the pipeline shape stays visible. */
+    private void research(Run run) {
+        ledger.record(run, PipelineAgent.RESEARCHER, ActionType.AGENT_STEP, ActionStatus.SUCCEEDED,
+                null, JsonMap.of("note", "stub step"), false);
+    }
+
+    /** A4 Backlog: dedup-aware Jira grooming; each create/comment is a ledger side effect (FR-5.1, NFR-2). */
+    private BacklogResult groom(Run run, CallAnalysis analysis, Prospect prospect, List<String> skipped) {
+        if (analysis == null || prospect == null) {
+            ledger.record(run, PipelineAgent.BACKLOG, ActionType.AGENT_STEP, ActionStatus.SKIPPED,
+                    null, JsonMap.of("reason", analysis == null ? "no analysis" : "no prospect"), false);
+            skipped.add("Backlog");
+            return null;
+        }
+        try {
+            BacklogResult result = backlog.invoke(
+                    new BacklogInput(analysis, prospect, run.getOccurredAtOrCreated(), ledger.actionedFeatures(run)));
+            boolean simulated = tickets.simulated();
+            int created = 0;
+            int commented = 0;
+            for (BacklogResult.TicketOutcome outcome : result.outcomes()) {
+                switch (outcome.action()) {
+                    case CREATED -> {
+                        ledger.record(run, PipelineAgent.BACKLOG, ActionType.JIRA_CREATE,
+                                ActionStatus.SUCCEEDED, outcome.key(),
+                                JsonMap.of("feature", outcome.feature()).and("url", outcome.url()), simulated);
+                        created++;
+                    }
+                    case COMMENTED -> {
+                        ledger.record(run, PipelineAgent.BACKLOG, ActionType.JIRA_UPDATE,
+                                ActionStatus.SUCCEEDED, outcome.key(),
+                                JsonMap.of("feature", outcome.feature()).and("url", outcome.url()), simulated);
+                        commented++;
+                    }
+                    case SKIPPED -> { /* already actioned in this run — no second side effect (NFR-2) */ }
+                }
+            }
+            // Always leave a step marker so the pipeline shape is visible even when nothing was filed.
+            ledger.record(run, PipelineAgent.BACKLOG, ActionType.AGENT_STEP, ActionStatus.SUCCEEDED, null,
+                    JsonMap.of("created", created).and("commented", commented), simulated);
+            log.info("run={} agent=backlog step=succeeded created={} commented={}", run.getId(), created, commented);
+            return result;
+        } catch (Throwable t) {
+            ledger.record(run, PipelineAgent.BACKLOG, ActionType.AGENT_STEP, ActionStatus.SKIPPED,
+                    null, JsonMap.of("error", t.getClass().getSimpleName()), false);
+            log.warn("run={} agent=backlog step=skipped reason={}", run.getId(), t.toString());
+            skipped.add("Backlog");
+            return null;
+        }
+    }
+
+    /** A5 Briefing: post one Slack briefing per run; the ledger guard makes redelivery a no-op (NFR-2). */
+    private void brief(Run run, CallAnalysis analysis, MemoryResult memory, Prospect prospect,
+                       BacklogResult backlogResult, List<String> skipped) {
+        if (ledger.hasSucceeded(run, ActionType.SLACK_POST)) {
+            log.info("run={} agent=briefing already posted — skipping redelivered briefing", run.getId());
+            return;
+        }
+        try {
+            Deltas deltas = memory == null ? null : memory.deltas();
+            MessageRef ref = briefing.invoke(
+                    new BriefingInput(prospect, analysis, deltas, backlogResult, skipped));
+            ledger.record(run, PipelineAgent.BRIEFING, ActionType.SLACK_POST, ActionStatus.SUCCEEDED,
+                    ref.ref(), JsonMap.of("channel", ref.channel()).and("url", ref.url()), messenger.simulated());
+            log.info("run={} agent=briefing step=succeeded channel={}", run.getId(), ref.channel());
+        } catch (Throwable t) {
+            ledger.record(run, PipelineAgent.BRIEFING, ActionType.SLACK_POST, ActionStatus.SKIPPED,
+                    null, JsonMap.of("error", t.getClass().getSimpleName()), false);
+            log.warn("run={} agent=briefing step=skipped reason={}", run.getId(), t.toString());
         }
     }
 

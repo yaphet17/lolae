@@ -37,13 +37,23 @@ and decisions — keep it updated).
 - **Ports and adapters (SRS DC-2/DC-3)** — business logic and agents depend only on
   domain-owned interfaces; vendor SDK types never leave `integration/*`:
   - `LanguageModel` (`ai`) → `VertexGeminiLanguageModel` (ADK + Gen AI SDK, `provider=vertex`-gated); `canned` fixture adapter (fixture queue — tests `enqueue` responses) for tests/local. Agents extend the `ai/Agent` base (typed contract + tracing hooks, NFR-4)
-  - `TicketTracker` (`backlog`) → `JiraTicketTracker`; `log` default
-  - `TeamMessenger` (`messaging`) → `SlackTeamMessenger`; `log` default
+  - `TicketTracker` (`backlog`) → `JiraTicketTracker` (`integration/jira`, REST v3 + JQL + ADF via
+    Spring `RestClient` — **no** Atlassian SDK); `log` default. Port carries `search`/`create`/
+    `comment`/`addLabels` + neutral `Ticket`/`TicketQuery`/`TicketRequest` records
+  - `TeamMessenger` (`messaging`) → `SlackTeamMessenger` (`integration/slack`, `chat.postMessage` +
+    Block Kit via `RestClient` — **no** Slack SDK); `log` default. Agents build a vendor-neutral
+    `TeamMessage` (a small sealed `Block` set); the Slack adapter renders it to Block Kit, the log
+    adapter to text — Block Kit never leaks past the adapter
   - `MeetingSource` (`ingestion`) → `GoogleMeetMeetingSource`; `noop` default
   Adapters are selected saba-style with `@ConditionalOnProperty(prefix = "lolae.<port>",
-  name = "provider", havingValue = "...", matchIfMissing = true on the log/noop one)`.
-  `DRY_RUN` is not a flag checked in business logic — it binds the log adapters and marks
-  ledger actions `simulated=true`.
+  name = "provider", havingValue = "...", matchIfMissing = true on the log/noop one)`. Vendor
+  adapters fail fast in their constructor when a required secret is blank (so a misconfigured live
+  provider never silently no-ops); vendor secrets bind from the environment (relaxed binding), not
+  from a forced `${VAR}` in YAML.
+  `DRY_RUN` is not a flag checked in business logic — it is realized by the log adapters (which the
+  ticket/messenger providers already default to). `lolae.dry-run=true` makes those adapters report
+  `simulated()`; the orchestrator records that on the ledger entry (`simulated=true`). Going live is
+  setting `providers=jira/slack` (dry-run stays false).
 - Which model serves which agent is configuration (`lolae.ai.default-model`,
   `lolae.ai.agents.<agent>.model`), so models can be swapped per task without touching
   agent code. Agent contracts are typed records with JSON-schema structured output; every
@@ -84,7 +94,7 @@ and decisions — keep it updated).
 # Testing
 
 - JUnit 5. Testcontainers PostgreSQL (with pgvector) for integration tests. Use the `test` profile; `spring-security-test` for authenticated web-layer tests.
-- Agent tests run against the `canned` `LanguageModel` adapter with fixture responses — no network calls in tests. Side-effect ports run on their `log` adapters.
+- Agent tests run against the `canned` `LanguageModel` adapter with fixture responses — no network calls in tests. Side-effect ports run on their `log` adapters. `CannedLanguageModel.embed` returns a deterministic content-hash unit vector, so pgvector dedup is exercised offline; tests sharing the container that assert on dedup must `TicketIndexStore.deleteAll()` in `@BeforeEach` (the `ticket_embeddings` table is shared state).
 - Every new agent or pipeline behavior gets a test proving the skip-and-log path and (where it applies) idempotency under redelivery.
 - **Tests must load the context without Google ADC** (CI has none): GCP boundaries are mocked in `TestcontainersConfiguration` (`Storage`, `PubSubTemplate`) and the Pub/Sub autoconfigs are excluded in `application-test.yaml`. Firestore autoconfig is disabled globally (`spring.cloud.gcp.firestore.enabled=false`) because `firebase-admin` drags it onto the classpath though we use Postgres. If you add a GCP starter whose autoconfig eagerly resolves credentials, mock or exclude it in the test profile, and sanity-check with `./gradlew build` under a scrubbed-credential env.
 
@@ -94,6 +104,7 @@ and decisions — keep it updated).
 - Never edit an applied migration; add a new versioned file. Guard DDL with `IF EXISTS`/`IF NOT EXISTS`.
 - Ids are `UUID` (`GenerationType.UUID`), timestamps are `Instant`; `created_at`/`updated_at` come from JPA auditing.
 - Document-shaped SRS data (call analysis, deltas, firmographics) lives in JSONB columns; fields meaningful to every row become real columns.
+- pgvector columns are **not** mapped by Hibernate. The A4 dedup index (`ticket_embeddings`, `vector(768)`) is written and cosine-searched with native SQL in `backlog/TicketIndexStore` (`(embedding <=> CAST(:vec AS vector)) <= :maxDistance` — parenthesize the distance, or operator precedence silently drops the threshold). Embeddings come from `LanguageModel.embed` (D3), never a Spring AI `EmbeddingModel`.
 
 # Environments, infra and deployment
 
