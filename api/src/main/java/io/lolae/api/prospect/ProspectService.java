@@ -40,6 +40,12 @@ public class ProspectService {
      * deltas. Requires a prospect name on the analysis (Meet attendee resolution is Phase 6); a blank
      * name fails so the orchestrator records the Memory step skipped rather than guessing (US-3).
      */
+    /** Loads a prospect by id for downstream agents (A4/A5) that need its slug, stage, and contacts. */
+    @Transactional(readOnly = true)
+    public Optional<Prospect> find(UUID id) {
+        return prospects.findById(id);
+    }
+
     @Transactional
     public MemoryResult applyCall(CallAnalysis analysis, UUID runId, Instant occurredAt) {
         String name = analysis.prospectName();

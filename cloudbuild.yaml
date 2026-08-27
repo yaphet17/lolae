@@ -1,8 +1,9 @@
-# Cloud Build CD — on push to `main` (via the `lolae-deploy-main` trigger) build the api image, push it
-# to Artifact Registry, and roll it out to Cloud Run. Tests already gated the PR in GitHub Actions CI
-# (`.github/workflows/ci.yml`), so this pipeline is build + deploy only. It runs as the dedicated
-# `lolae-cloudbuild` service account; the final step is a surgical `gcloud run services update --image`,
-# so Cloud Build owns the running image (Cloud Run has `ignore_changes = [image]`).
+# Cloud Build CD — build the api image, push it to Artifact Registry, and roll it out to Cloud Run.
+# The `lolae-deploy-main` trigger is manual (API-invoked), not push: GitHub Actions CI
+# (`.github/workflows/ci.yml`) runs the Gradle tests on a push to `main` and only invokes this trigger
+# once they pass, so this pipeline is build + deploy only. It runs as the dedicated `lolae-cloudbuild`
+# service account; the final step is a surgical `gcloud run services update --image`, so Cloud Build
+# owns the running image (Cloud Run has `ignore_changes = [image]`).
 steps:
   - id: build
     name: gcr.io/cloud-builders/docker

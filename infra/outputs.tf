@@ -19,8 +19,18 @@ output "cloudbuild_sa" {
 }
 
 output "cloudbuild_trigger" {
-  description = "Name of the push-to-main Cloud Build trigger."
+  description = "Name of the manual Cloud Build deploy trigger (invoked by GitHub Actions after tests pass)."
   value       = one(google_cloudbuild_trigger.deploy_main[*].name)
+}
+
+output "gha_workload_identity_provider" {
+  description = "WIF provider resource name — set as the GCP_WORKLOAD_IDENTITY_PROVIDER repo variable in GitHub Actions."
+  value       = one(google_iam_workload_identity_pool_provider.github[*].name)
+}
+
+output "gha_deployer_sa" {
+  description = "Deployer SA email GitHub Actions impersonates — set as the GCP_DEPLOYER_SA repo variable."
+  value       = one(google_service_account.gha_deployer[*].email)
 }
 
 output "cloudbuild_connection" {

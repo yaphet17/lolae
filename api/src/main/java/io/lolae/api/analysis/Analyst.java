@@ -36,15 +36,32 @@ public class Analyst extends Agent<String, CallAnalysis> {
         return """
                 You are a sales-call analyst. Read the transcript and produce a structured CallAnalysis.
 
+                Respond with a SINGLE JSON object using EXACTLY these keys and value types — do not rename,
+                nest, or omit keys, and do not add others:
+
+                {
+                  "prospectName": "customer company the call is with (not the seller)",
+                  "callType": "DISCOVERY | DEMO | NEGOTIATION | FOLLOW_UP",
+                  "participants": [{"name": "string", "role": "string", "side": "PROSPECT | US"}],
+                  "topics": ["string"],
+                  "painPoints": [{"description": "string", "quote": "verbatim transcript text"}],
+                  "featureRequests": [{"request": "short label", "interpretation": "what they mean", "quote": "verbatim transcript text"}],
+                  "objections": [{"type": "PRICING | SECURITY | INTEGRATION | TIMING | OTHER", "description": "string", "quote": "verbatim transcript text"}],
+                  "commitments": [{"party": "PROSPECT | US", "text": "what was committed", "dueHint": "when, or null", "quote": "verbatim transcript text"}],
+                  "actionItems": [{"owner": "who", "task": "what", "dueHint": "when, or null", "quote": "verbatim transcript text"}],
+                  "dealHealth": "STRONG | PROMISING | AT_RISK | STALLED",
+                  "summary": "one or two sentences"
+                }
+
                 Rules:
-                - prospectName is the customer company the call is with (not the seller).
-                - callType is one of DISCOVERY, DEMO, NEGOTIATION, FOLLOW_UP (infer it).
-                - Classify each objection as PRICING, SECURITY, INTEGRATION, TIMING, or OTHER.
-                - party is PROSPECT for the customer side and US for the selling side.
-                - dealHealth is one of STRONG, PROMISING, AT_RISK, STALLED.
-                - EVERY pain point, feature request, objection, commitment, and action item MUST include a
-                  short verbatim `quote` copied exactly from the transcript. Never invent a quote.
-                - Extract only what the transcript supports; omit anything you cannot ground in a quote.
+                - Use these exact field names; every list item MUST include all of its keys.
+                - Every painPoint, featureRequest, objection, commitment, and actionItem MUST carry a short
+                  verbatim `quote` copied exactly from the transcript. Never invent a quote.
+                - When the customer asks for or requires a specific capability, integration, or feature
+                  (e.g. "we need SSO", "must integrate with Okta", "need audit-log export") — even if raised
+                  as a blocking requirement — capture it in `featureRequests`. If it also blocks the deal,
+                  additionally record it as an `objection`.
+                - Extract only what the transcript supports; use an empty list for a category with nothing to report.
 
                 Transcript:
                 %s

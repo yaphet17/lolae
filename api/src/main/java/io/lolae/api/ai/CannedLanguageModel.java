@@ -8,13 +8,15 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Fixture {@link LanguageModel} for tests and local runs — no network, no ADC. Tests prime
  * {@link #enqueue} with the responses each {@code generate} call should return, in pipeline order;
  * {@link #generate} returns them FIFO. With nothing enqueued it throws, so an un-primed agent is
- * recorded skipped rather than silently fabricating output. Embeddings return a deterministic zero
- * vector and grounding returns empty text.
+ * recorded skipped rather than silently fabricating output. Grounding returns empty text.
+ * {@link #embed} returns a deterministic, content-derived unit vector (feature hashing) so similar
+ * text yields similar vectors — enough for offline pgvector dedup to behave and be testable.
  */
 @Component
 @ConditionalOnProperty(prefix = "lolae.ai", name = "provider", havingValue = "canned", matchIfMissing = true)
@@ -52,8 +54,32 @@ public class CannedLanguageModel implements LanguageModel {
         return new Grounded("", List.of());
     }
 
+    /**
+     * Deterministic content-derived embedding: hash each lowercased token into a bucket and L2-normalize.
+     * Identical text maps to an identical vector (cosine distance 0) and text sharing tokens maps to
+     * nearby vectors, which is all the offline dedup path needs. A blank string yields a zero vector.
+     */
     @Override
     public float[] embed(String text) {
-        return new float[EMBEDDING_DIMENSIONS];
+        float[] vector = new float[EMBEDDING_DIMENSIONS];
+        if (text == null || text.isBlank()) {
+            return vector;
+        }
+        for (String token : text.toLowerCase(Locale.ROOT).split("[^a-z0-9]+")) {
+            if (!token.isEmpty()) {
+                vector[Math.floorMod(token.hashCode(), EMBEDDING_DIMENSIONS)] += 1.0f;
+            }
+        }
+        double norm = 0.0;
+        for (float v : vector) {
+            norm += v * v;
+        }
+        norm = Math.sqrt(norm);
+        if (norm > 0) {
+            for (int i = 0; i < vector.length; i++) {
+                vector[i] /= (float) norm;
+            }
+        }
+        return vector;
     }
 }

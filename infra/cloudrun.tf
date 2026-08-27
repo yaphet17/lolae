@@ -1,3 +1,10 @@
+# Live Jira/Slack actions turn on only when their token(s) are supplied; otherwise the service keeps
+# the log providers so production stays deployable before the integrations are configured (FR-5).
+locals {
+  enable_jira  = var.provision_compute && var.jira_token != "" && var.jira_base_url != "" && var.jira_email != "" && var.jira_project_key != ""
+  enable_slack = var.provision_compute && var.slack_token != ""
+}
+
 # Single Cloud Run service — serves HTTP and streams the Pub/Sub subscription (D2). The webhook is
 # public at the Cloud Run layer; the app enforces the machine bearer token itself (FR-1.4).
 resource "google_cloud_run_v2_service" "api" {
@@ -31,7 +38,7 @@ resource "google_cloud_run_v2_service" "api" {
         startup_cpu_boost = true
         limits = {
           cpu    = "1"
-          memory = "512Mi"
+          memory = "1Gi"
         }
       }
 
@@ -59,22 +66,72 @@ resource "google_cloud_run_v2_service" "api" {
         name  = "LOLAE_PUBSUB_AUTO_PROVISION"
         value = "false"
       }
-      # Phase 1 adapter selection — log/canned/noop until the vendor adapters land.
+      # Adapter selection. Jira/Slack switch to their live adapters only when their tokens are set
+      # (local.enable_*), otherwise the log providers keep the service deployable (FR-5.3, DC-3).
       env {
         name  = "LOLAE_TICKETS_PROVIDER"
-        value = "log"
+        value = local.enable_jira ? "jira" : "log"
       }
       env {
         name  = "LOLAE_MESSENGER_PROVIDER"
-        value = "log"
+        value = local.enable_slack ? "slack" : "log"
       }
       env {
         name  = "LOLAE_AI_PROVIDER"
-        value = "canned"
+        value = "vertex"
       }
       env {
         name  = "LOLAE_MEET_PROVIDER"
         value = "noop"
+      }
+      # Non-secret Jira/Slack config (read by the adapters only when their provider is active).
+      env {
+        name  = "LOLAE_JIRA_BASE_URL"
+        value = var.jira_base_url
+      }
+      env {
+        name  = "LOLAE_JIRA_EMAIL"
+        value = var.jira_email
+      }
+      env {
+        name  = "LOLAE_JIRA_PROJECT_KEY"
+        value = var.jira_project_key
+      }
+      env {
+        name  = "LOLAE_JIRA_ISSUE_TYPE"
+        value = var.jira_issue_type
+      }
+      env {
+        name  = "LOLAE_SLACK_CHANNEL"
+        value = var.slack_channel
+      }
+      env {
+        name  = "LOLAE_BRIEFING_CHANNEL"
+        value = var.slack_channel
+      }
+      dynamic "env" {
+        for_each = local.enable_jira ? [1] : []
+        content {
+          name = "LOLAE_JIRA_API_TOKEN"
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.jira_token[0].secret_id
+              version = "latest"
+            }
+          }
+        }
+      }
+      dynamic "env" {
+        for_each = local.enable_slack ? [1] : []
+        content {
+          name = "LOLAE_SLACK_TOKEN"
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.slack_token[0].secret_id
+              version = "latest"
+            }
+          }
+        }
       }
       env {
         name  = "SPRING_DATASOURCE_URL"
@@ -109,6 +166,8 @@ resource "google_cloud_run_v2_service" "api" {
     google_project_service.services,
     google_secret_manager_secret_version.db_password,
     google_secret_manager_secret_version.webhook_token,
+    google_secret_manager_secret_version.jira_token,
+    google_secret_manager_secret_version.slack_token,
   ]
 
   # CI (gcloud run services update --image) owns the running image; Terraform sets it only on first

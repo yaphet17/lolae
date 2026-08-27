@@ -8,8 +8,8 @@
 
 | | |
 |---|---|
-| **Status** | v2 — Phase 2 complete (Analyst + Memory; on branch `phase-2-analyst-memory`) |
-| **Last updated** | 2026-08-26 |
+| **Status** | v2 — Phase 3 complete (Actions: Jira + Slack + DRY_RUN; on branch `phase-3-actions`) |
+| **Last updated** | 2026-08-27 |
 | **Requirement refs** | `FR-x` / `NFR-x` / `DC-x` → [SRS.md](SRS.md); `US-x` → [USER_STORY.md](USER_STORY.md) |
 
 ---
@@ -208,7 +208,7 @@ table and the affected phase(s), then the SRS.
 |---|---|---|---|---|
 | [x] 1 | Walking skeleton | Ingestion → Pub/Sub → run record, ports + log adapters, deploy | "hello pipeline" on Cloud Run | M1, FR-1.4–1.6, DC-1–3 |
 | [x] 2 | Analyst + Memory | Real Gemini analysis, prospect profiles, deltas | US-2 core, US-5 deltas | M2, FR-2, FR-4 |
-| [ ] 3 | Actions: Jira + Slack | Dedup-aware tickets, Block Kit briefing, DRY_RUN | US-2 complete, US-5 complete | M3, FR-5 |
+| [x] 3 | Actions: Jira + Slack | Dedup-aware tickets, Block Kit briefing, DRY_RUN | US-2 complete, US-5 complete | M3, FR-5 |
 | [ ] 4 | Research + Prep + Signals | Grounded research, scheduled prep briefs, cross-prospect signals | US-4, US-6 | M4, FR-3, FR-6 |
 | [ ] 5 | Web UI | Nuxt app: upload, prospects, runs, integrations setup | US-7, US-1 surface | M5, FR-7, FR-1.3 |
 | [ ] 6 | Google Meet ingestion | Workspace Events → auto pipeline, pending-mapping | US-2 zero-touch, US-3 | M4b, FR-1.1–1.2, FR-1.7 |
@@ -344,6 +344,14 @@ US-3 pending-mapping is the only human touchpoint.
 
 ---
 
+## Deferred follow-ups (revisit after all phases)
+
+Non-blocking improvements parked until the phase work is complete.
+
+| # | Item | Context |
+|---|---|---|
+| F1 | **Tighten commitment dedup in Memory (A3)** | `ProspectService` dedups commitments by exact normalized text, so re-ingesting the *same* call (or an LLM that rephrases each pass) accumulates near-duplicate commitments on the prospect. Real flows ingest each call once, so this is cosmetic — but a normalized/fuzzy or embedding-based match (like the A4 dedup) would keep the commitments ledger clean. Surfaced during the Phase 3 live smoke test. |
+
 ## Changelog
 
 | Date | Change |
@@ -359,4 +367,6 @@ US-3 pending-mapping is the only human touchpoint.
 | 2026-08-26 | Known follow-up (hardening): a run whose Pub/Sub publish fails is left orphaned because re-POST dedups on transcript hash without re-publishing — revisit under NFR-2 idempotency (Phase 3/7). |
 | 2026-08-26 | Phase 2 started on branch `phase-2-analyst-memory` (off `dev`). |
 | 2026-08-26 | **D3 transport revised** (user-confirmed): the `LanguageModel` Vertex adapter uses **ADK for Java + the Gen AI SDK** (`com.google.genai`), not Spring AI — Spring AI 2.0.1 has no Vertex Gemini module and ADK brings its own transport. Spring AI stays only for pgvector. |
+| 2026-08-27 | Phase 3 started on branch `phase-3-actions` (off `dev`). |
+| 2026-08-27 | Phase 3 **complete**: `TicketTracker`/`TeamMessenger` ports reshaped vendor-neutral (`TicketQuery`/`Ticket`/`addLabels`; `TeamMessage` block model) with a `simulated()` capability for DRY_RUN; `integration/jira` `JiraTicketTracker` (REST v3 + JQL + ADF) and `integration/slack` `SlackTeamMessenger` (`chat.postMessage` + Block Kit), both **`RestClient`, no vendor SDKs** (keeps the DC-2 ArchUnit guard trivially green); A4 `backlog/Backlog` dedup = **persisted pgvector index** (`ticket_embeddings`, V3 migration + native-SQL `TicketIndexStore`) shortlist + JQL candidates → conservative Gemini `DedupVerdict` → comment+label on match / create (cross-link near-miss) on miss; A5 `briefing/Briefing` composes the FR-5.2 briefing **deterministically** (no LLM) as a neutral `TeamMessage`, incl. "what could not be done" (NFR-3); orchestrator consults the ledger before every side effect and posts at most one briefing per run (NFR-2); DRY_RUN is the log adapters reporting `simulated()` (DC-3, single `DRY_RUN` toggle since providers default to `log`). Tests (Testcontainers + canned/log, no ADC): `BacklogDedupTest`, `IdempotencyRedeliveryTest`, `DryRunTest`, `BriefingCompositionTest`. Infra: Secret Manager `lolae-jira-token`/`lolae-slack-token` + Cloud Run env wiring, gated so prod stays deployable until tokens are set. **Scope notes:** A5 is deterministic (more testable, like A3); `CannedLanguageModel.embed` now returns a content-hash unit vector so offline pgvector dedup works and is testable; the canned/log dedup path proves behavior without Jira/Vertex — live create/comment/post smoke test is run separately with the user's Jira/Slack tokens (+ Vertex ADC). |
 | 2026-08-26 | Phase 2 **complete**: `ai/Agent` base + tracing hooks; `analysis/` Analyst (A1) → typed `CallAnalysis` with per-item quotes (FR-2); `integration/vertex` `VertexGeminiLanguageModel` (ADK/Gen AI, `provider=vertex`-gated); `prospect/` entities + `ProspectService` deterministic merge-never-overwrite + deltas (A3 Memory, FR-4); orchestrator wired A1→A3 with skip-and-log; `CannedLanguageModel` fixture queue; V2 migration adds `prospects.topics`; 3 demo transcripts in `docs/demo/`. Acceptance proven by `AnalystMemoryPipelineTest` (call 1 builds profile, call 2 resolves the security objection + progresses stage) on canned fixtures — no network. **Scope notes:** A3 Memory is deterministic Java (not an LLM) — more testable/reliable; objection recurrence keyed by type (Phase 3 upgrades to embedding similarity); pgvector vector store stays disabled until Phase 3 dedup needs it; grounding source-URL extraction deferred to Phase 4 (Researcher). |
