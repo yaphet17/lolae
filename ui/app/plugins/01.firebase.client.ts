@@ -20,11 +20,19 @@ export default defineNuxtPlugin(async () => {
   }
 
   // Resolve once the initial auth state is known so route guards never bounce a signed-in user on
-  // first load; the listener stays active to track later sign-in/out.
+  // first load; the listener stays active to track later sign-in/out. A timeout guards against a
+  // misconfigured SDK that never reports an initial state — the app then mounts signed-out (→ login)
+  // rather than hanging on a blank screen forever.
   await new Promise<void>((resolve) => {
+    const settle = () => resolve()
+    const timer = setTimeout(() => {
+      store.setUser(null)
+      settle()
+    }, 5000)
     onAuthStateChanged(auth, (user) => {
+      clearTimeout(timer)
       store.setUser(user ? { uid: user.uid, email: user.email } : null)
-      resolve()
+      settle()
     })
   })
 

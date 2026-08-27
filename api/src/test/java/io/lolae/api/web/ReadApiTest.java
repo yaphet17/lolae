@@ -94,6 +94,11 @@ class ReadApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(runId.toString()));
 
+        // Unscoped run log (no prospectId) — the recent-runs query path.
+        mockMvc.perform(get("/v1/runs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", hasItem(runId.toString())));
+
         // The run detail exposes the ledger deep-link URLs the UI links to (US-7).
         mockMvc.perform(get("/v1/runs/" + runId))
                 .andExpect(status().isOk())
