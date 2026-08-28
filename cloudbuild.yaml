@@ -1,11 +1,11 @@
-# Cloud Build CD — build the api image, push it to Artifact Registry, and roll it out to Cloud Run.
-# The `lolae-deploy-main` trigger is manual (API-invoked), not push: GitHub Actions CI
-# (`.github/workflows/ci.yml`) runs the Gradle tests on a push to `main` and only invokes this trigger
-# once they pass, so this pipeline is build + deploy only. It runs as the dedicated `lolae-cloudbuild`
-# service account; the final step is a surgical `gcloud run services update --image`, so Cloud Build
-# owns the running image (Cloud Run has `ignore_changes = [image]`).
+# Cloud Build CD — build the api and ui images, push them to Artifact Registry, and roll both out to
+# their Cloud Run services. The `lolae-deploy-main` trigger is manual (API-invoked), not push: GitHub
+# Actions CI (`.github/workflows/ci.yml`) runs the Gradle tests + UI checks on a push to `main` and only
+# invokes this trigger once they pass, so this pipeline is build + deploy only. It runs as the dedicated
+# `lolae-cloudbuild` service account; each deploy is a surgical `gcloud run services update --image`, so
+# Cloud Build owns the running images (both Cloud Run services have `ignore_changes = [image]`).
 steps:
-  - id: build
+  - id: build-api
     name: gcr.io/cloud-builders/docker
     dir: api # Dockerfile + Gradle build context live under api/
     args:
@@ -14,13 +14,28 @@ steps:
       - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE}:$COMMIT_SHA
       - .
 
-  - id: push
+  - id: build-ui
+    name: gcr.io/cloud-builders/docker
+    dir: ui # Nuxt build context lives under ui/
+    args:
+      - build
+      - -t
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_UI_IMAGE}:$COMMIT_SHA
+      - .
+
+  - id: push-api
     name: gcr.io/cloud-builders/docker
     args:
       - push
       - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE}:$COMMIT_SHA
 
-  - id: deploy
+  - id: push-ui
+    name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_UI_IMAGE}:$COMMIT_SHA
+
+  - id: deploy-api
     name: gcr.io/google.com/cloudsdktool/cloud-sdk
     entrypoint: gcloud
     args:
@@ -32,14 +47,29 @@ steps:
       - --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE}:$COMMIT_SHA
       - --quiet
 
+  - id: deploy-ui
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: gcloud
+    args:
+      - run
+      - services
+      - update
+      - ${_UI_SERVICE}
+      - --region=${_REGION}
+      - --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_UI_IMAGE}:$COMMIT_SHA
+      - --quiet
+
 images:
   - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE}:$COMMIT_SHA
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_UI_IMAGE}:$COMMIT_SHA
 
 substitutions:
   _REGION: us-central1
   _REPO: lolae
   _IMAGE: api
   _SERVICE: lolae-api
+  _UI_IMAGE: ui
+  _UI_SERVICE: lolae-ui
 
 options:
   # A user-specified build SA cannot write to the default (legacy) logs bucket, so stream to Cloud

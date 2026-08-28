@@ -119,6 +119,14 @@ resource "google_service_account_iam_member" "cloudbuild_actas_runtime" {
   member             = "serviceAccount:${google_service_account.cloudbuild[0].email}"
 }
 
+# Same, for the UI service's runtime SA — the deploy step rolls a revision that runs as it.
+resource "google_service_account_iam_member" "cloudbuild_actas_ui_runtime" {
+  count              = local.enable_cloudbuild ? 1 : 0
+  service_account_id = google_service_account.ui_runtime[0].name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${google_service_account.cloudbuild[0].email}"
+}
+
 # The trigger runs builds *as* the build SA, so the Cloud Build service agent must act as it.
 resource "google_service_account_iam_member" "cloudbuild_agent_actas_build_sa" {
   count              = local.enable_cloudbuild ? 1 : 0
