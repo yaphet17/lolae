@@ -1,8 +1,6 @@
 name: CI
 
-on:
-  push:
-    branches: [dev, main]
+on: [push]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -44,9 +42,38 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  ui:
+    name: Lint, typecheck & build (ui)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
   deploy:
     name: Deploy (Cloud Build)
-    needs: build
+    # One Cloud Build trigger builds + deploys both images, so gate on api tests AND ui checks.
+    needs: [build, ui]
     # Deploy only after tests pass, and only on a push to main (production).
     # PRs and pushes to dev run `build` alone; this job is skipped.
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}

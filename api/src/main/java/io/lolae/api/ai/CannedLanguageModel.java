@@ -26,6 +26,7 @@ public class CannedLanguageModel implements LanguageModel {
     private static final int EMBEDDING_DIMENSIONS = 768;
 
     private final Deque<Object> responses = new ArrayDeque<>();
+    private final Deque<Grounded> grounded = new ArrayDeque<>();
 
     /** Primes the next {@code generate} response (test/local fixture). Returns {@code this} for chaining. */
     public CannedLanguageModel enqueue(Object response) {
@@ -33,9 +34,16 @@ public class CannedLanguageModel implements LanguageModel {
         return this;
     }
 
+    /** Primes the next {@code generateGrounded} response (test/local fixture). Returns {@code this} for chaining. */
+    public CannedLanguageModel enqueueGrounded(String text, String... sources) {
+        grounded.addLast(new Grounded(text, List.of(sources)));
+        return this;
+    }
+
     /** Clears any primed responses — call between tests that share this singleton. */
     public void reset() {
         responses.clear();
+        grounded.clear();
     }
 
     @Override
@@ -51,7 +59,10 @@ public class CannedLanguageModel implements LanguageModel {
     @Override
     public Grounded generateGrounded(String model, String prompt) {
         log.info("Canned grounded generation model={} promptChars={}", model, prompt.length());
-        return new Grounded("", List.of());
+        Grounded response = grounded.pollFirst();
+        // No fixture primed => empty text, which the Researcher reads as "company not identified" and
+        // skips (FR-3.3) — so an un-primed grounded agent is skipped rather than fabricating research.
+        return response != null ? response : new Grounded("", List.of());
     }
 
     /**

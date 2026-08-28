@@ -26,3 +26,19 @@ resource "google_pubsub_subscription" "transcripts_received_sub" {
     maximum_backoff = "600s"
   }
 }
+
+# The single Cloud Run service also streams prep.tick, running the Prep agent (A6) when the daily
+# Cloud Scheduler job publishes to the topic (FR-6.1).
+resource "google_pubsub_subscription" "prep_tick_sub" {
+  count = var.provision_compute ? 1 : 0
+  name  = "prep.tick.sub"
+  topic = google_pubsub_topic.prep_tick[0].id
+
+  ack_deadline_seconds       = 60
+  message_retention_duration = "604800s" # 7 days
+
+  retry_policy {
+    minimum_backoff = "10s"
+    maximum_backoff = "600s"
+  }
+}

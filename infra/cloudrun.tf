@@ -63,6 +63,14 @@ resource "google_cloud_run_v2_service" "api" {
         value = google_pubsub_subscription.transcripts_received_sub[0].name
       }
       env {
+        name  = "LOLAE_PREP_TOPIC"
+        value = google_pubsub_topic.prep_tick[0].name
+      }
+      env {
+        name  = "LOLAE_PREP_SUBSCRIPTION"
+        value = google_pubsub_subscription.prep_tick_sub[0].name
+      }
+      env {
         name  = "LOLAE_PUBSUB_AUTO_PROVISION"
         value = "false"
       }
