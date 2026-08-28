@@ -41,6 +41,18 @@ variable "db_tier" {
   default     = "db-custom-1-3840"
 }
 
+variable "prep_schedule" {
+  description = "Cron schedule for the daily Prep agent tick (FR-6.1). Defaults to 08:00 daily."
+  type        = string
+  default     = "0 8 * * *"
+}
+
+variable "prep_time_zone" {
+  description = "IANA time zone the prep_schedule is interpreted in."
+  type        = string
+  default     = "Etc/UTC"
+}
+
 variable "db_password" {
   description = "Password for the Cloud SQL application user. Provide via a secret tfvars, never committed."
   type        = string

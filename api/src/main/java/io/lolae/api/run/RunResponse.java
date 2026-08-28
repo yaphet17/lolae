@@ -36,15 +36,20 @@ public record RunResponse(
             ActionType type,
             ActionStatus status,
             String ref,
+            String url,
             boolean simulated,
             Instant at
     ) {
         public static ActionResponse from(Action action) {
+            // The deep-link to the real Jira issue / Slack message is recorded on the ledger detail so
+            // the UI links straight to it (US-7) rather than constructing vendor URLs client-side.
+            Object url = action.getDetail() == null ? null : action.getDetail().get("url");
             return new ActionResponse(
                     action.getAgent(),
                     action.getType(),
                     action.getStatus(),
                     action.getRef(),
+                    url == null ? null : url.toString(),
                     action.isSimulated(),
                     action.getAt());
         }

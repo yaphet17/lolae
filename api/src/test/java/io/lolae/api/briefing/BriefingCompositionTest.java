@@ -43,24 +43,27 @@ class BriefingCompositionTest {
         BacklogResult backlog = new BacklogResult(List.of(
                 new TicketOutcome("SSO", Action.CREATED, "ACME-1", "https://acme.atlassian.net/browse/ACME-1")));
 
-        briefing.invoke(new BriefingInput(prospect, analysis, deltas, backlog, List.of("Researcher")));
+        briefing.invoke(new BriefingInput(prospect, analysis, deltas, backlog,
+                "Acme is a Series B fintech; recently raised $40M.", List.of("Prep")));
 
         assertThat(messenger.channel).isEqualTo("#test");
         assertThat(header(messenger.captured)).isEqualTo("Acme");
         String body = sections(messenger.captured);
         assertThat(body).contains("Follow-up went well.");
+        assertThat(body).contains("Acme is a Series B fintech");
         assertThat(body).contains("SECURITY: needs SSO before signing");
         assertThat(body).contains("PRICING not raised");
         assertThat(body).contains("Send SOC2 report");
         assertThat(body).contains("[ACME-1](https://acme.atlassian.net/browse/ACME-1)");
         assertThat(body).contains("What could not be done");
-        assertThat(body).contains("Researcher step was skipped");
+        assertThat(body).contains("Prep step was skipped");
         assertThat(messenger.captured.fallbackText()).contains("Acme");
     }
 
     @Test
     void unanalyzableRunStillPostsAGap() {
-        briefing.invoke(new BriefingInput(null, null, null, null, List.of("Analyst", "Memory", "Backlog")));
+        briefing.invoke(new BriefingInput(null, null, null, null, null,
+                List.of("Analyst", "Memory", "Backlog")));
 
         assertThat(header(messenger.captured)).isEqualTo("Unattributed call");
         assertThat(sections(messenger.captured)).contains("What could not be done");

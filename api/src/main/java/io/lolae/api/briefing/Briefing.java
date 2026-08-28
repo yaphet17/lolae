@@ -18,6 +18,10 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.List;
 
+import static io.lolae.api.messaging.Markdown.bullets;
+import static io.lolae.api.messaging.Markdown.link;
+import static io.lolae.api.messaging.Markdown.orDash;
+
 /**
  * A5 — the Briefing agent. Composes one skimmable per-run briefing (FR-5.2) as a vendor-neutral
  * {@link TeamMessage} — prospect header, what's new, deltas vs. prior calls, action items, the Jira
@@ -63,6 +67,11 @@ public class Briefing extends Agent<BriefingInput, MessageRef> {
         String deltas = deltasSection(input.deltas());
         if (deltas != null) {
             blocks.add(new Section(deltas));
+        }
+
+        String research = researchSection(input.researchHighlights());
+        if (research != null) {
+            blocks.add(new Section(research));
         }
 
         String actionItems = actionItemsSection(analysis);
@@ -114,6 +123,10 @@ public class Briefing extends Agent<BriefingInput, MessageRef> {
             lines.add("Stage: " + deltas.stageFrom() + " → " + deltas.stageTo());
         }
         return lines.isEmpty() ? null : "*Since last time*\n" + bullets(lines);
+    }
+
+    private String researchSection(String highlights) {
+        return highlights == null || highlights.isBlank() ? null : "*Research*\n" + highlights;
     }
 
     private String actionItemsSection(CallAnalysis analysis) {
@@ -169,21 +182,5 @@ public class Briefing extends Agent<BriefingInput, MessageRef> {
         for (String value : values) {
             lines.add(prefix + value);
         }
-    }
-
-    private String bullets(List<String> lines) {
-        StringBuilder sb = new StringBuilder();
-        for (String line : lines) {
-            sb.append("• ").append(line).append('\n');
-        }
-        return sb.toString().stripTrailing();
-    }
-
-    private String link(String text, String url) {
-        return url == null || url.isBlank() ? text : "[" + text + "](" + url + ")";
-    }
-
-    private String orDash(String value) {
-        return value == null || value.isBlank() ? "—" : value;
     }
 }

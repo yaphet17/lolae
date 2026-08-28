@@ -3,10 +3,12 @@ package io.lolae.api.run;
 import io.lolae.api.common.exception.ResourceNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -62,5 +64,14 @@ public class RunService {
     public Run getWithActions(UUID id) {
         return runs.findWithActionsById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Run not found: " + id));
+    }
+
+    /** Most recent runs (US-7 run log), optionally scoped to one prospect, newest first. */
+    @Transactional(readOnly = true)
+    public List<Run> recent(UUID prospectId, int limit) {
+        Limit cap = Limit.of(Math.clamp(limit, 1, 200));
+        return prospectId == null
+                ? runs.findByOrderByCreatedAtDesc(cap)
+                : runs.findByProspectIdOrderByCreatedAtDesc(prospectId, cap);
     }
 }
