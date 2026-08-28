@@ -35,6 +35,30 @@ variable "container_image" {
   default     = ""
 }
 
+variable "ui_container_image" {
+  description = <<-EOT
+    Container image for the UI Cloud Run service. Defaults to Cloud Run's public "hello" placeholder so
+    `terraform apply` can create the service before the first image exists; Cloud Build then owns the
+    running image (Cloud Run has `ignore_changes = [image]`).
+  EOT
+  type        = string
+  default     = "us-docker.pkg.dev/cloudrun/container/hello"
+}
+
+# Firebase / Identity Platform web config for the UI (public, not secret). Supplied out-of-band so it
+# stays out of source; auth_domain defaults to <project>.firebaseapp.com when left empty.
+variable "firebase_api_key" {
+  description = "Firebase Web API key for the UI (Identity Platform → Application setup details)."
+  type        = string
+  default     = ""
+}
+
+variable "firebase_auth_domain" {
+  description = "Firebase auth domain for the UI; empty uses <project_id>.firebaseapp.com."
+  type        = string
+  default     = ""
+}
+
 variable "db_tier" {
   description = "Cloud SQL machine tier."
   type        = string

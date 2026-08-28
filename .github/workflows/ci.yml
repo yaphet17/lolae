@@ -72,7 +72,8 @@ jobs:
 
   deploy:
     name: Deploy (Cloud Build)
-    needs: build
+    # One Cloud Build trigger builds + deploys both images, so gate on api tests AND ui checks.
+    needs: [build, ui]
     # Deploy only after tests pass, and only on a push to main (production).
     # PRs and pushes to dev run `build` alone; this job is skipped.
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
