@@ -11,8 +11,9 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Consumes the Pub/Sub subscription that the Google Workspace Events API delivers Meet events to (FR-1.1).
@@ -27,21 +28,22 @@ public class MeetEventSubscriber {
 
     private static final Logger log = LoggerFactory.getLogger(MeetEventSubscriber.class);
     private static final String FILE_GENERATED = "google.workspace.meet.transcript.v2.fileGenerated";
+    // The transcript's own resource name, wherever it sits in the event (subject is the subscription
+    // target — the user — not the transcript, so we match the transcript resource pattern directly).
+    private static final Pattern TRANSCRIPT_REF =
+            Pattern.compile("conferenceRecords/[^/\"\\s]+/transcripts/[^/\"\\s]+");
 
     private final PubSubTemplate pubSubTemplate;
     private final PubSubProvisioner provisioner;
     private final MeetIngestionService ingestionService;
     private final MeetProperties properties;
-    private final ObjectMapper objectMapper;
 
     public MeetEventSubscriber(PubSubTemplate pubSubTemplate, PubSubProvisioner provisioner,
-                               MeetIngestionService ingestionService, MeetProperties properties,
-                               ObjectMapper objectMapper) {
+                               MeetIngestionService ingestionService, MeetProperties properties) {
         this.pubSubTemplate = pubSubTemplate;
         this.provisioner = provisioner;
         this.ingestionService = ingestionService;
         this.properties = properties;
-        this.objectMapper = objectMapper;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -55,6 +57,10 @@ public class MeetEventSubscriber {
         try {
             PubsubMessage pubsub = message.getPubsubMessage();
             String type = pubsub.getAttributesOrDefault("ce-type", "");
+            // Temporary diagnostic during live bring-up: the event envelope (resource names only, no
+            // transcript content — this is a bare notification, NFR-5 safe).
+            log.info("Meet event type={} subject={} data={}", type,
+                    pubsub.getAttributesOrDefault("ce-subject", ""), pubsub.getData().toStringUtf8());
             if (!FILE_GENERATED.equals(type)) {
                 log.debug("Ignoring non-transcript Meet event type={}", type);
                 message.ack();
@@ -81,18 +87,15 @@ public class MeetEventSubscriber {
         return idx >= 0 ? source.substring(idx) : source;
     }
 
-    /** The transcript resource name: the CloudEvent {@code subject}, or the payload's transcript name. */
+    /**
+     * The transcript resource name ({@code conferenceRecords/{c}/transcripts/{t}}), matched wherever it
+     * appears in the event — the data payload for a user-targeted subscription (the CloudEvent subject is
+     * the target user, not the transcript). Returns null if no transcript resource is present.
+     */
     private String transcriptRef(PubsubMessage pubsub) {
-        String subject = pubsub.getAttributesOrDefault("ce-subject", "");
-        if (!subject.isBlank()) {
-            return subject.startsWith("//") ? subject.substring(subject.indexOf('/', 2) + 1) : subject;
-        }
-        String payload = pubsub.getData().toStringUtf8();
-        if (payload.isBlank()) {
-            return null;
-        }
-        JsonNode root = objectMapper.readTree(payload);
-        JsonNode transcript = root.path("transcript");
-        return transcript.path("name").asText(null);
+        String corpus = pubsub.getData().toStringUtf8() + " "
+                + pubsub.getAttributesOrDefault("ce-subject", "");
+        Matcher matcher = TRANSCRIPT_REF.matcher(corpus);
+        return matcher.find() ? matcher.group() : null;
     }
 }

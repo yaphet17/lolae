@@ -78,9 +78,9 @@ lolae:
     renewal-lead-time: ${LOLAE_MEET_RENEWAL_LEAD_TIME:P1D}
   ai:
     provider: ${LOLAE_AI_PROVIDER:canned}         # vertex | canned
-    # Must be a Gemini model Vertex serves in your region (e.g. gemini-2.0-flash, gemini-2.5-flash).
+    # Must be a Gemini model Vertex serves in your region (e.g. gemini-2.5-flash).
     # Overridable per environment via LOLAE_AI_MODEL; agents inherit this unless they set their own.
-    default-model: ${LOLAE_AI_MODEL:gemini-2.0-flash}
+    default-model: ${LOLAE_AI_MODEL:gemini-2.5-flash}
     agents:
       researcher:
         grounding: google-search
