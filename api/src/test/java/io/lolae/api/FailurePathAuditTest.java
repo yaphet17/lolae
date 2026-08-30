@@ -137,7 +137,7 @@ class FailurePathAuditTest {
     }
 
     private UUID execute() {
-        UUID runId = runService.createPending(RunSource.WEBHOOK, null, hash(), "gs://b/audit.txt", null).getId();
+        UUID runId = runService.createPending(RunSource.WEBHOOK, null, null, hash(), "gs://b/audit.txt", null).getId();
         runService.execute(runId);
         return runId;
     }

@@ -59,18 +59,29 @@ class ReadApiTest {
     @Autowired
     private RunService runService;
 
+    @Autowired
+    private io.lolae.api.identity.IdentityService identity;
+
+    private java.util.UUID accountId;
+    private java.util.UUID userId;
+
     @BeforeEach
     void setUp() {
         canned.reset();
         Mockito.when(storage.readAllBytes(any(BlobId.class)))
                 .thenReturn("transcript".getBytes(StandardCharsets.UTF_8));
+        // The read endpoints resolve to the auth-disabled local-dev principal; create data under the same
+        // account so the account-scoped list/detail queries return it.
+        var principal = identity.resolve("local-dev", "local-dev@lolae.local", null);
+        accountId = principal.accountId();
+        userId = principal.userId();
     }
 
     @Test
     void prospectAndRunReadEndpoints() throws Exception {
         canned.enqueue(analysis());
-        UUID runId = runService.createPending(RunSource.UPLOAD, null, UUID.randomUUID().toString(),
-                "gs://b/1.txt", null).getId();
+        UUID runId = runService.createPending(RunSource.UPLOAD, accountId, userId,
+                UUID.randomUUID().toString(), "gs://b/1.txt", null).getId();
         runService.execute(runId);
         UUID prospectId = runService.getWithActions(runId).getProspectId();
 

@@ -48,15 +48,21 @@ public class ProspectService {
         return prospects.findById(id);
     }
 
+    /** A prospect by id within an account — the account-scoped detail lookup (empty across accounts). */
+    @Transactional(readOnly = true)
+    public Optional<Prospect> find(UUID id, UUID accountId) {
+        return prospects.findByIdAndAccountId(id, accountId);
+    }
+
     /**
-     * Resolves the tenant's prospect that owns any of the given attendee email domains (FR-1.7). Returns
+     * Resolves the account's prospect that owns any of the given attendee email domains (FR-1.7). Returns
      * empty when none match — the Meet run is then held in pending-mapping rather than guessed (US-3).
-     * Scoped to {@code tenantId} so a call from one customer never resolves onto another's prospect.
+     * Scoped to {@code accountId} so a call from one customer never resolves onto another's prospect.
      */
     @Transactional(readOnly = true)
-    public Optional<Prospect> resolveByDomain(String tenantId, Collection<String> domains) {
+    public Optional<Prospect> resolveByDomain(UUID accountId, Collection<String> domains) {
         for (String domain : normalizedDomains(domains)) {
-            Optional<Prospect> match = prospects.findByTenantIdAndDomain(tenantId, domain);
+            Optional<Prospect> match = prospects.findByAccountIdAndDomain(accountId, domain);
             if (match.isPresent()) {
                 return match;
             }
@@ -84,16 +90,17 @@ public class ProspectService {
     }
 
     /**
-     * Creates a tenant-scoped prospect for a resolved pending-mapping, seeding the attendee domains that
-     * will match it. The tenant is the connection owner, so future calls from that domain resolve within
-     * the same customer only.
+     * Creates an account-scoped prospect for a resolved pending-mapping, seeding the attendee domains that
+     * will match it. Scoped to the account, so future calls from that domain resolve within the same
+     * account only; {@code createdByUserId} stamps who resolved it for the UI.
      */
     @Transactional
-    public Prospect createForMapping(String tenantId, String name, Collection<String> domains) {
+    public Prospect createForMapping(UUID accountId, UUID createdByUserId, String name, Collection<String> domains) {
         return prospects.save(new Prospect()
-                .setTenantId(tenantId)
+                .setAccountId(accountId)
+                .setCreatedByUserId(createdByUserId)
                 .setName(name.trim())
-                .setSlug(uniqueSlug(name))
+                .setSlug(uniqueSlug(accountId, name))
                 .setDomains(new ArrayList<>(normalizedDomains(domains))));
     }
 
@@ -109,22 +116,28 @@ public class ProspectService {
         return set;
     }
 
-    private String uniqueSlug(String name) {
+    private String uniqueSlug(UUID accountId, String name) {
         String base = slugify(name);
         String slug = base;
         int suffix = 2;
-        while (prospects.findBySlug(slug).isPresent()) {
+        while (slugTaken(accountId, slug)) {
             slug = base + "-" + suffix++;
         }
         return slug;
     }
 
-    /** Prospect list / autocomplete (FR-7): all prospects by name, or those whose name matches {@code q}. */
+    private boolean slugTaken(UUID accountId, String slug) {
+        return (accountId == null
+                ? prospects.findByAccountIdIsNullAndSlug(slug)
+                : prospects.findByAccountIdAndSlug(accountId, slug)).isPresent();
+    }
+
+    /** Prospect list / autocomplete (FR-7): the account's prospects by name, or those matching {@code q}. */
     @Transactional(readOnly = true)
-    public List<Prospect> list(String q) {
+    public List<Prospect> list(UUID accountId, String q) {
         return q == null || q.isBlank()
-                ? prospects.findByOrderByNameAsc()
-                : prospects.findByNameContainingIgnoreCaseOrderByNameAsc(q.trim());
+                ? prospects.findByAccountIdOrderByNameAsc(accountId)
+                : prospects.findByAccountIdAndNameContainingIgnoreCaseOrderByNameAsc(accountId, q.trim());
     }
 
     /** All objections for a prospect (any status) — the prospect-detail objection list. */
@@ -198,20 +211,18 @@ public class ProspectService {
         return names;
     }
 
-    @Transactional
-    public MemoryResult applyCall(CallAnalysis analysis, UUID runId, Instant occurredAt) {
-        return applyCall(analysis, runId, occurredAt, null);
-    }
-
     /**
      * Applies one analyzed call to the prospect's memory. When {@code boundProspectId} is set the call is
      * merged into that already-resolved prospect (a Meet call matched by domain, or a resolved
      * pending-mapping, FR-1.7) rather than resolving one from the analysis name — the domain resolution is
-     * trusted over what the transcript happens to say. Otherwise the prospect is resolved by name; a blank
-     * name fails so the orchestrator records the Memory step skipped rather than guessing (US-3).
+     * trusted over what the transcript happens to say. Otherwise the prospect is resolved by name within
+     * {@code accountId} (so one account never merges onto another's prospect), creating one stamped with
+     * {@code createdByUserId} on a miss; a blank name fails so the orchestrator records the Memory step
+     * skipped rather than guessing (US-3).
      */
     @Transactional
-    public MemoryResult applyCall(CallAnalysis analysis, UUID runId, Instant occurredAt, UUID boundProspectId) {
+    public MemoryResult applyCall(CallAnalysis analysis, UUID runId, Instant occurredAt, UUID boundProspectId,
+                                  UUID accountId, UUID createdByUserId) {
         Prospect prospect;
         boolean firstRun;
         if (boundProspectId != null) {
@@ -224,9 +235,15 @@ public class ProspectService {
                 throw new IllegalStateException("Analysis has no prospect name — cannot resolve a prospect");
             }
             String slug = slugify(name);
-            Optional<Prospect> existing = prospects.findBySlug(slug);
+            Optional<Prospect> existing = accountId == null
+                    ? prospects.findByAccountIdIsNullAndSlug(slug)
+                    : prospects.findByAccountIdAndSlug(accountId, slug);
             firstRun = existing.isEmpty();
-            prospect = existing.orElseGet(() -> prospects.save(new Prospect().setName(name).setSlug(slug)));
+            prospect = existing.orElseGet(() -> prospects.save(new Prospect()
+                    .setAccountId(accountId)
+                    .setCreatedByUserId(createdByUserId)
+                    .setName(name)
+                    .setSlug(slug)));
         }
 
         List<Objection> priorOpen = firstRun

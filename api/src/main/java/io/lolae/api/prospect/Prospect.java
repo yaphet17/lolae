@@ -29,13 +29,17 @@ public class Prospect {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(name = "tenant_id")
-    private String tenantId;
+    @Column(name = "account_id")
+    private UUID accountId;
+
+    @Column(name = "created_by_user_id")
+    private UUID createdByUserId;
 
     @Column(nullable = false)
     private String name;
 
-    @Column(nullable = false, unique = true)
+    // Unique per account (see uq_prospects_account_slug); not a column-level unique constraint.
+    @Column(nullable = false)
     private String slug;
 
     @JdbcTypeCode(SqlTypes.JSON)
@@ -80,12 +84,21 @@ public class Prospect {
         return id;
     }
 
-    public String getTenantId() {
-        return tenantId;
+    public UUID getAccountId() {
+        return accountId;
     }
 
-    public Prospect setTenantId(String tenantId) {
-        this.tenantId = tenantId;
+    public Prospect setAccountId(UUID accountId) {
+        this.accountId = accountId;
+        return this;
+    }
+
+    public UUID getCreatedByUserId() {
+        return createdByUserId;
+    }
+
+    public Prospect setCreatedByUserId(UUID createdByUserId) {
+        this.createdByUserId = createdByUserId;
         return this;
     }
 

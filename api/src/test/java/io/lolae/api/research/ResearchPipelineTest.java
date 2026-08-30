@@ -67,10 +67,10 @@ class ResearchPipelineTest {
         canned.enqueueGrounded("Globex is a Series C logistics platform; raised $80M in 2025.",
                 "https://news.example/globex", "https://globex.example/about");
 
-        UUID runId = runService.createPending(RunSource.WEBHOOK, null, hash(), "gs://b/1.txt", null).getId();
+        UUID runId = runService.createPending(RunSource.WEBHOOK, null, null, hash(), "gs://b/1.txt", null).getId();
         runService.execute(runId);
 
-        Prospect globex = prospects.findBySlug("globex").orElseThrow();
+        Prospect globex = prospects.findByAccountIdIsNullAndSlug("globex").orElseThrow();
         assertThat(globex.getResearchSources())
                 .containsExactly("https://news.example/globex", "https://globex.example/about");
         assertThat(globex.getFirmographics().get("researchHighlights").toString())
@@ -83,10 +83,10 @@ class ResearchPipelineTest {
         // Model produced text but no grounding sources — nothing may enter the profile (FR-3.1).
         canned.enqueueGrounded("Initech might be a software company.");
 
-        UUID runId = runService.createPending(RunSource.WEBHOOK, null, hash(), "gs://b/2.txt", null).getId();
+        UUID runId = runService.createPending(RunSource.WEBHOOK, null, null, hash(), "gs://b/2.txt", null).getId();
         runService.execute(runId);
 
-        Prospect initech = prospects.findBySlug("initech").orElseThrow();
+        Prospect initech = prospects.findByAccountIdIsNullAndSlug("initech").orElseThrow();
         assertThat(initech.getResearchSources()).isEmpty();
         assertThat(initech.getFirmographics().get("researchHighlights")).isNull();
     }

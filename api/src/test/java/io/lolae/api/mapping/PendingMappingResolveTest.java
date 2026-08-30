@@ -7,6 +7,8 @@ import io.lolae.api.ai.CannedLanguageModel;
 import io.lolae.api.analysis.CallAnalysis;
 import io.lolae.api.analysis.CallType;
 import io.lolae.api.analysis.DealHealth;
+import io.lolae.api.identity.CurrentPrincipal;
+import io.lolae.api.identity.IdentityService;
 import io.lolae.api.ingestion.MeetIngestionService;
 import io.lolae.api.ingestion.MeetingSource;
 import io.lolae.api.ingestion.MeetingSource.FetchedTranscript;
@@ -71,11 +73,21 @@ class PendingMappingResolveTest {
     @Autowired
     private RunRepository runs;
 
+    @Autowired
+    private IdentityService identityService;
+
+    private UUID account;
+    private UUID user;
+
     @BeforeEach
     void setUp() {
         canned.reset();
         Mockito.when(storage.readAllBytes(any(BlobId.class)))
                 .thenReturn("transcript".getBytes(StandardCharsets.UTF_8));
+        // The Meet connection owner (TENANT uid) maps to an internal account; the queue is account-scoped.
+        CurrentPrincipal owner = identityService.resolve(TENANT, null, null);
+        account = owner.accountId();
+        user = owner.userId();
     }
 
     @Test
@@ -84,11 +96,11 @@ class PendingMappingResolveTest {
         stubFetch(conference, "newco.example", "lee@newco.example");
         UUID runId = meetIngestionService.onTranscriptGenerated("subscriptions/a", "ref").orElseThrow();
         assertThat(runs.findById(runId).orElseThrow().getStatus()).isEqualTo(RunStatus.PENDING_MAPPING);
-        assertThat(pendingMappingService.list(TENANT)).anyMatch(m -> m.runId().equals(runId));
+        assertThat(pendingMappingService.list(account)).anyMatch(m -> m.runId().equals(runId));
 
         canned.enqueue(analysisFor("NewCo"));
         ResolveMappingResponse resolved = pendingMappingService.resolve(
-                runId, new ResolveMappingRequest().setNewProspectName("NewCo"), TENANT);
+                runId, new ResolveMappingRequest().setNewProspectName("NewCo"), account, user);
         assertThat(resolved.status()).isEqualTo(RunStatus.PENDING);
 
         runService.execute(runId);
@@ -99,10 +111,11 @@ class PendingMappingResolveTest {
 
         Prospect prospect = prospectService.find(resolved.prospectId()).orElseThrow();
         assertThat(prospect.getName()).isEqualTo("NewCo");
-        assertThat(prospect.getTenantId()).isEqualTo(TENANT);
+        assertThat(prospect.getAccountId()).isEqualTo(account);
+        assertThat(prospect.getCreatedByUserId()).isEqualTo(user);
         assertThat(prospect.getDomains()).contains("newco.example");
         assertThat(prospect.getStage()).isEqualTo("discovery");
-        assertThat(pendingMappingService.list(TENANT)).noneMatch(m -> m.runId().equals(runId));
+        assertThat(pendingMappingService.list(account)).noneMatch(m -> m.runId().equals(runId));
 
         // The learned domain now resolves a fresh call automatically — no second pending-mapping.
         String conference2 = "conf-" + UUID.randomUUID();

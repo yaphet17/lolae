@@ -7,6 +7,8 @@ import io.lolae.api.ai.CannedLanguageModel;
 import io.lolae.api.analysis.CallAnalysis;
 import io.lolae.api.analysis.CallType;
 import io.lolae.api.analysis.DealHealth;
+import io.lolae.api.identity.CurrentPrincipal;
+import io.lolae.api.identity.IdentityService;
 import io.lolae.api.ingestion.MeetingSource.FetchedTranscript;
 import io.lolae.api.prospect.Prospect;
 import io.lolae.api.prospect.ProspectService;
@@ -70,16 +72,28 @@ class MeetIngestionTest {
     @Autowired
     private RunRepository runs;
 
+    @Autowired
+    private IdentityService identityService;
+
+    private UUID accountA;
+    private UUID userA;
+    private UUID accountB;
+
     @BeforeEach
     void setUp() {
         canned.reset();
         Mockito.when(storage.readAllBytes(any(BlobId.class)))
                 .thenReturn("transcript".getBytes(StandardCharsets.UTF_8));
+        // Each Meet connection owner (tenant uid) maps to its own internal account.
+        CurrentPrincipal a = identityService.resolve(TENANT_A, null, null);
+        accountA = a.accountId();
+        userA = a.userId();
+        accountB = identityService.resolve(TENANT_B, null, null).accountId();
     }
 
     @Test
     void knownDomain_runsPipelineBoundToTheResolvedProspect() {
-        Prospect acme = prospectService.createForMapping(TENANT_A, "Acme", List.of("acme.com"));
+        Prospect acme = prospectService.createForMapping(accountA, userA, "Acme", List.of("acme.com"));
         String conference = "conf-" + UUID.randomUUID();
         stubFetch(TENANT_A, conference, Set.of("acme.com"), List.of("jane@acme.com"));
         canned.enqueue(analysisFor("Acme"));
@@ -90,7 +104,7 @@ class MeetIngestionTest {
         Run run = runs.findById(runId).orElseThrow();
         assertThat(run.getStatus()).isEqualTo(RunStatus.COMPLETED);
         assertThat(run.getSource()).isEqualTo(RunSource.MEET);
-        assertThat(run.getTenantId()).isEqualTo(TENANT_A);
+        assertThat(run.getAccountId()).isEqualTo(accountA);
         assertThat(run.getMeetConferenceId()).isEqualTo(conference);
         assertThat(run.getProspectId()).isEqualTo(acme.getId());
     }
@@ -104,14 +118,14 @@ class MeetIngestionTest {
 
         Run run = runs.findById(runId).orElseThrow();
         assertThat(run.getStatus()).isEqualTo(RunStatus.PENDING_MAPPING);
-        assertThat(run.getTenantId()).isEqualTo(TENANT_A);
+        assertThat(run.getAccountId()).isEqualTo(accountA);
         assertThat(run.getProspectId()).isNull();
         assertThat(run.getPendingContext().get("attendeeDomains")).isEqualTo(List.of("stranger.io"));
     }
 
     @Test
     void domainKnownToAnotherTenant_doesNotResolve() {
-        prospectService.createForMapping(TENANT_A, "Acme", List.of("acme.com"));
+        prospectService.createForMapping(accountA, userA, "Acme", List.of("acme.com"));
         String conference = "conf-" + UUID.randomUUID();
         // Same domain, but the event belongs to tenant B — must not resolve onto tenant A's prospect.
         stubFetch(TENANT_B, conference, Set.of("acme.com"), List.of("jane@acme.com"));
@@ -120,7 +134,7 @@ class MeetIngestionTest {
 
         Run run = runs.findById(runId).orElseThrow();
         assertThat(run.getStatus()).isEqualTo(RunStatus.PENDING_MAPPING);
-        assertThat(run.getTenantId()).isEqualTo(TENANT_B);
+        assertThat(run.getAccountId()).isEqualTo(accountB);
         assertThat(run.getProspectId()).isNull();
     }
 
