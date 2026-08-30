@@ -13,11 +13,15 @@ No secret is committed or passed as a plaintext Cloud Run env var. Every secret 
 |---|---|---|
 | Webhook bearer token | `lolae-webhook-token` | `LOLAE_WEBHOOK_TOKEN` |
 | DB password | `lolae-db-password` | datasource URL |
-| Jira API token | `lolae-jira-token` | `LOLAE_JIRA_API_TOKEN` |
-| Slack bot token | `lolae-slack-token` | `LOLAE_SLACK_TOKEN` |
+| Integration credential AES key | `lolae-token-encryption-key` | `LOLAE_TOKEN_ENCRYPTION_KEY` |
 | Meet OAuth client secret | `lolae-meet-oauth-client-secret` | `LOLAE_MEET_OAUTH_CLIENT_SECRET` |
 | Meet refresh-token AES key | `lolae-meet-token-key` | `LOLAE_MEET_TOKEN_KEY` |
 
+- **Multi-tenant SaaS (Phase 8):** Slack bot tokens and Jira API tokens are **per-tenant** — each user
+  connects their own from Settings. They are **encrypted at rest** (`SecretCipher`, AES-256-GCM,
+  `lolae-token-encryption-key`) before being stored in Postgres (`slack_connections`/`jira_connections`)
+  and are **never returned to the client** (write-only; `status` endpoints omit them). There are no global
+  Jira/Slack token secrets anymore. (The old `lolae-jira-token`/`lolae-slack-token` secrets are superseded.)
 - Per-user Google **refresh tokens are encrypted at rest** (`TokenCipher`, AES-256-GCM) before they are
   stored in Postgres; the key lives only in Secret Manager.
 - Secrets have **no YAML default on purpose** — a missing one fails the app at startup rather than
@@ -30,6 +34,10 @@ No secret is committed or passed as a plaintext Cloud Run env var. Every secret 
 - **User-facing endpoints** require a verified Google Identity Platform ID token
   (`GipAuthenticationFilter` → `FirebaseAuth.verifyIdToken`); protected lookups scope the query to the
   caller (`findByIdAnd…`) rather than fetching then comparing in Java.
+- **Email verification is enforced server-side** (Phase 8): a token whose sign-in provider is `password`
+  but whose email is unverified is treated as unauthenticated (→ 401), so the verification gate holds even
+  if the browser flow is bypassed (`VerifiedEmailPolicy`). Federated providers (Google) are accepted — they
+  already vouch for the address.
 - **Transcript webhook** (`POST /v1/transcripts`) authenticates a machine caller with its own bearer
   token, compared in **constant time** (`MessageDigest.isEqual`) and **fail-closed** when the expected
   token is blank (`WebhookAuthFilter`).

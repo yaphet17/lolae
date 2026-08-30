@@ -51,6 +51,18 @@ Auth uses Google Identity Platform via the Firebase JS SDK — see the POC at
 Pinia store owns the Firebase user/session state; route protection is enforced by the
 `authenticated` middleware.
 
+Auth pages: `login` and `signup` (email+password + a shared `AuthGoogleButton`), and
+`verify-email`. The store tracks `emailVerified` + `providerId` and exposes `needsVerification`
+(a `password` account whose email is unverified); the `authenticated` middleware redirects such
+users to `/verify-email`, and `login`/`signup` route them there too. `useAuth` wraps the SDK
+(`signup`, `loginWithGoogle`, `resendVerification`, `reloadUser`). Note `user.reload()` does **not**
+fire `onAuthStateChanged`, so `reloadUser` pushes the refreshed user into the store itself — otherwise
+the guard keeps bouncing a just-verified user. Google accounts arrive already verified.
+
+Integrations are per-tenant: Settings has connect cards for Meet, Slack (`SettingsSlackCard`), and
+Jira (`SettingsJiraCard`) backed by `slack-service`/`jira-service`; the connect forms POST write-only
+secrets (bot/API tokens) that the API never returns.
+
 Services return responses wrapped by `app/utils/api-wrapper.ts`; check success with
 `response.isSuccessResponse()` and read errors via `response.error?.message`. The API
 reports failures as RFC 7807 problem details, so the wrapper reads the explanation from

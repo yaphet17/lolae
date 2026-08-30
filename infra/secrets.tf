@@ -105,3 +105,23 @@ resource "google_secret_manager_secret_version" "meet_token_key" {
   secret      = google_secret_manager_secret.meet_token_key[0].id
   secret_data = var.meet_token_key
 }
+
+# Multi-tenant integrations (Phase 8): AES key encrypting the Slack bot tokens and Jira API tokens each
+# tenant connects. Container always exists; the version is written only when the key is supplied, so the
+# tenant-resolving Jira/Slack adapters turn on without a code change.
+resource "google_secret_manager_secret" "token_encryption_key" {
+  count     = var.provision_compute ? 1 : 0
+  secret_id = "lolae-token-encryption-key"
+
+  replication {
+    auto {}
+  }
+
+  depends_on = [google_project_service.services]
+}
+
+resource "google_secret_manager_secret_version" "token_encryption_key" {
+  count       = var.provision_compute && var.token_encryption_key != "" ? 1 : 0
+  secret      = google_secret_manager_secret.token_encryption_key[0].id
+  secret_data = var.token_encryption_key
+}
