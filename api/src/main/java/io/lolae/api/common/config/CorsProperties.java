@@ -15,6 +15,8 @@ import java.util.List;
 public record CorsProperties(@DefaultValue("*") List<String> allowedOrigins) {
 
     public boolean allowsAnyOrigin() {
-        return allowedOrigins.size() == 1 && "*".equals(allowedOrigins.get(0));
+        // Any list containing "*" is treated as "any origin" and routed to allowedOriginPatterns —
+        // Spring rejects a literal "*" in setAllowedOrigins when credentials are allowed.
+        return allowedOrigins.contains("*");
     }
 }

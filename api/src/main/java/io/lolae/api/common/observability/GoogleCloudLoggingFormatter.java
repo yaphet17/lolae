@@ -8,6 +8,9 @@ import org.springframework.boot.json.JsonWriter;
 import org.springframework.boot.logging.structured.JsonWriterStructuredLogFormatter;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Emits each log event as one JSON line in the shape Google Cloud Logging ingests natively (NFR-4):
@@ -18,6 +21,9 @@ import java.time.Instant;
  * {@code logging.structured.format.console}; local dev and tests keep the human-readable console pattern.
  */
 public class GoogleCloudLoggingFormatter extends JsonWriterStructuredLogFormatter<ILoggingEvent> {
+
+    /** Top-level field names this formatter owns; an MDC key of the same name is dropped, not duplicated. */
+    private static final Set<String> RESERVED = Set.of("severity", "message", "timestamp", "logger", "thread");
 
     public GoogleCloudLoggingFormatter() {
         super(JsonWriter.<ILoggingEvent>of(GoogleCloudLoggingFormatter::members).withNewLineAtEnd());
@@ -30,7 +36,17 @@ public class GoogleCloudLoggingFormatter extends JsonWriterStructuredLogFormatte
         members.add("logger", ILoggingEvent::getLoggerName);
         members.add("thread", ILoggingEvent::getThreadName);
         // run / agent / tenant (and any other MDC) as top-level fields for Cloud Logging filtering.
-        members.addMapEntries(ILoggingEvent::getMDCPropertyMap);
+        members.addMapEntries(GoogleCloudLoggingFormatter::mdcWithoutReservedKeys);
+    }
+
+    private static Map<String, String> mdcWithoutReservedKeys(ILoggingEvent event) {
+        Map<String, String> mdc = event.getMDCPropertyMap();
+        if (mdc.isEmpty() || mdc.keySet().stream().noneMatch(RESERVED::contains)) {
+            return mdc;
+        }
+        Map<String, String> filtered = new LinkedHashMap<>(mdc);
+        filtered.keySet().removeAll(RESERVED);
+        return filtered;
     }
 
     /** Maps logback levels onto Cloud Logging severities (which has no TRACE; WARN is WARNING). */

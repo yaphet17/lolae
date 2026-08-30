@@ -21,25 +21,33 @@ public final class RunTrace {
 
     /** Binds the run (and, when present, tenant) id for the enclosing pipeline execution. */
     public static Scope run(UUID runId, String tenantId) {
-        MDC.put(RUN, runId.toString());
-        if (tenantId != null) {
-            MDC.put(TENANT, tenantId);
-        }
+        Scope restoreRun = bind(RUN, runId.toString());
+        Scope restoreTenant = bind(TENANT, tenantId);
         return () -> {
-            MDC.remove(RUN);
-            MDC.remove(TENANT);
+            restoreTenant.close();
+            restoreRun.close();
         };
     }
 
     /** Binds the agent name for one agent step, restoring any prior value on close. */
     public static Scope agent(String name) {
-        String previous = MDC.get(AGENT);
-        MDC.put(AGENT, name);
+        return bind(AGENT, name);
+    }
+
+    /** Puts {@code value} on the MDC (removing the key when {@code value} is null) and returns a scope
+     * that restores whatever was there before — so nested binds of the same key don't clobber each other. */
+    private static Scope bind(String key, String value) {
+        String previous = MDC.get(key);
+        if (value == null) {
+            MDC.remove(key);
+        } else {
+            MDC.put(key, value);
+        }
         return () -> {
             if (previous == null) {
-                MDC.remove(AGENT);
+                MDC.remove(key);
             } else {
-                MDC.put(AGENT, previous);
+                MDC.put(key, previous);
             }
         };
     }
