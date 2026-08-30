@@ -1,28 +1,14 @@
 <script setup lang="ts">
-import type { Integration, MeetConnectionStatus } from '~/type/lolae'
+import type { MeetConnectionStatus } from '~/type/lolae'
 
 definePageMeta({ middleware: 'authenticated' })
 useHead({ title: 'Settings' })
 
-const { $prepService, $settingsService, $meetService } = useNuxtApp()
+const { $prepService, $meetService } = useNuxtApp()
 
 const notice = ref('')
 const running = ref(false)
 const meetBusy = ref(false)
-
-const details: Record<string, string> = {
-  jira: 'Backlog agent files and grooms tickets.',
-  slack: 'Briefings and prep posts land in your channel.',
-}
-
-const { data: status } = await useAsyncData<Integration[]>(
-  'integration-status',
-  async () => {
-    const res = await $settingsService.integrations()
-    // Meet has its own per-user connection card below; keep Jira/Slack here.
-    return res.isSuccessResponse() ? (res.data?.integrations ?? []).filter(i => i.key !== 'meet') : []
-  },
-)
 
 const { data: meet, refresh: refreshMeet } = await useAsyncData<MeetConnectionStatus>(
   'meet-connection',
@@ -107,22 +93,9 @@ async function runPrep() {
       </div>
     </section>
 
-    <section class="card divide-y divide-line">
-      <div v-for="item in status" :key="item.key" class="flex items-center justify-between gap-4 px-4 py-3">
-        <div>
-          <p class="text-sm font-medium">
-            {{ item.name }}
-          </p>
-          <p class="text-xs text-muted">
-            {{ details[item.key] ?? '' }}
-          </p>
-        </div>
-        <CommonBadge
-          :label="item.connected ? 'Connected' : 'Not configured'"
-          :tone="item.connected ? 'positive' : 'neutral'"
-        />
-      </div>
-    </section>
+    <SettingsJiraCard />
+
+    <SettingsSlackCard />
 
     <section class="card flex items-center justify-between gap-4 p-4">
       <div>
