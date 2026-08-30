@@ -47,9 +47,19 @@ resource "google_cloud_run_v2_service" "api" {
         name  = "GCP_PROJECT_ID"
         value = var.project_id
       }
+      # Structured per-run JSON logs to Cloud Logging (NFR-4) — production only; local/tests keep the
+      # human-readable console pattern (this env var is unset there).
+      env {
+        name  = "LOGGING_STRUCTURED_FORMAT_CONSOLE"
+        value = "io.lolae.api.common.observability.GoogleCloudLoggingFormatter"
+      }
       env {
         name  = "LOLAE_AUTH_ENABLED"
         value = "true"
+      }
+      env {
+        name  = "LOLAE_CORS_ALLOWED_ORIGINS"
+        value = var.cors_allowed_origins
       }
       env {
         name  = "LOLAE_TRANSCRIPT_BUCKET"

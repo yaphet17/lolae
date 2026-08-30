@@ -13,17 +13,31 @@ product.**
 ## Repository layout
 
 ```
-api/     Spring Boot 4 (Java 21) — ingestion + agent fleet
+api/     Spring Boot 4 (Java 21) — ingestion + agent fleet + read/upload API
+ui/      Nuxt 4 SPA — login, prospects, runs, upload, pending-mapping, settings
 infra/   Terraform — Cloud Run, Pub/Sub, Cloud SQL, GCS, Secret Manager, Identity Platform
-docs/    SRS, user story, implementation plan
+docs/    SRS, user story, implementation plan, architecture, security, demo script
 ```
 
-## Phase 1 — walking skeleton (current)
+## What it does
 
-A transcript POSTed to the webhook flows end-to-end: stored in GCS, published to Pub/Sub, consumed,
-and persisted as a `Run` with a stubbed pipeline ledger. Ports (`LanguageModel`, `TicketTracker`,
-`TeamMessenger`, `MeetingSource`) are wired to their log/no-op/canned adapters; vendor adapters arrive
-in later phases.
+A finished sales-call transcript — from a **Google Meet** call (per-user OAuth → Workspace Events),
+a **web upload/paste**, or the **webhook** — flows through one asynchronous pipeline: stored in GCS,
+published to Pub/Sub, and run through the deterministic agent fleet (A0 orchestrator):
+
+1. **A1 Analyst** — transcript → structured `CallAnalysis` (every claim carries a verbatim quote).
+2. **A2 Researcher** — Search-grounded company research, zero unsourced claims.
+3. **A3 Memory** — merges the call into the prospect profile and computes deltas vs. prior calls.
+4. **A4 Backlog** — dedup-aware Jira grooming (pgvector shortlist + conservative model judgment).
+5. **A5 Briefing** — one Slack briefing per run, including "what could not be done".
+6. **A6 Prep** (scheduled) — prep briefs + cross-prospect demand signals ("3 prospects now want SSO").
+
+One failing agent is skipped-and-logged, never fatal (NFR-3); the action ledger makes redelivery a
+no-op (NFR-2); `DRY_RUN` records simulated actions without any external call.
+
+- **Architecture (as built):** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- **Security posture:** [docs/SECURITY.md](docs/SECURITY.md)
+- **Demo script (SRS §10):** [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)
 
 ## Run locally
 

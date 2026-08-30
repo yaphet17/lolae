@@ -16,10 +16,19 @@ resource "google_project_iam_member" "cloudsql_client" {
   member  = local.runtime_sa
 }
 
-resource "google_project_iam_member" "pubsub_editor" {
+# Least privilege (NFR-5): the runtime only publishes to and pulls from Terraform-owned topics/subs in
+# production (auto-provision is off, so it never creates them) — publisher + subscriber, not editor.
+resource "google_project_iam_member" "pubsub_publisher" {
   count   = var.provision_compute ? 1 : 0
   project = var.project_id
-  role    = "roles/pubsub.editor"
+  role    = "roles/pubsub.publisher"
+  member  = local.runtime_sa
+}
+
+resource "google_project_iam_member" "pubsub_subscriber" {
+  count   = var.provision_compute ? 1 : 0
+  project = var.project_id
+  role    = "roles/pubsub.subscriber"
   member  = local.runtime_sa
 }
 
