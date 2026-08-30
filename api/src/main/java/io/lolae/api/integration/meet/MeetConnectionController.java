@@ -1,9 +1,9 @@
 package io.lolae.api.integration.meet;
 
-import com.google.firebase.auth.FirebaseToken;
+import io.lolae.api.identity.CurrentPrincipal;
+import io.lolae.api.integration.connection.Connection;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -32,8 +32,8 @@ public class MeetConnectionController {
 
     /** Returns the Google consent URL for the current user to open. */
     @GetMapping("/connect")
-    public ConnectResponse connect(@AuthenticationPrincipal FirebaseToken user) {
-        return new ConnectResponse(connectionService.authorizeUrl(ownerId(user)));
+    public ConnectResponse connect(CurrentPrincipal principal) {
+        return new ConnectResponse(connectionService.authorizeUrl(principal.authProviderId()));
     }
 
     /** OAuth redirect target — verifies state, stores the connection, then bounces back to the UI. */
@@ -46,20 +46,16 @@ public class MeetConnectionController {
     }
 
     @GetMapping("/status")
-    public MeetConnectionStatus status(@AuthenticationPrincipal FirebaseToken user) {
-        return connectionService.find(ownerId(user))
-                .map(c -> new MeetConnectionStatus(true, c.getGoogleEmail(), c.getStatus()))
+    public MeetConnectionStatus status(CurrentPrincipal principal) {
+        return connectionService.find(principal.accountId(), principal.userId())
+                .map(c -> new MeetConnectionStatus(true, MeetConnections.googleEmail(c), MeetConnections.status(c)))
                 .orElseGet(() -> new MeetConnectionStatus(false, null, null));
     }
 
     @PostMapping("/disconnect")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void disconnect(@AuthenticationPrincipal FirebaseToken user) {
-        connectionService.disconnect(ownerId(user));
-    }
-
-    private String ownerId(FirebaseToken user) {
-        return user != null ? user.getUid() : "local-dev";
+    public void disconnect(CurrentPrincipal principal) {
+        connectionService.disconnect(principal.accountId(), principal.userId());
     }
 
     public record ConnectResponse(String authorizeUrl) {

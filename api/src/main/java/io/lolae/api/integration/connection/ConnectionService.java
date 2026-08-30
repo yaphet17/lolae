@@ -8,6 +8,8 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -86,6 +88,32 @@ public class ConnectionService {
             return Optional.empty();
         }
         return connections.findByAccountIdAndConnectorTypeAndUserIdIsNull(accountId, type);
+    }
+
+    /** Routes an inbound event to the connection whose {@code externalRef} delivered it. */
+    @Transactional(readOnly = true)
+    public Optional<Connection> findByExternalRef(ConnectionType type, String externalRef) {
+        return externalRef == null ? Optional.empty()
+                : connections.findByConnectorTypeAndExternalRef(type, externalRef);
+    }
+
+    /** Connections of {@code type} in {@code status} whose external_ref expires at or before {@code threshold}. */
+    @Transactional(readOnly = true)
+    public List<Connection> findDueForRenewal(ConnectionType type, String status, Instant threshold) {
+        return connections
+                .findByConnectorTypeAndStatusAndExternalRefExpireAtLessThanEqualOrderByExternalRefExpireAtAsc(
+                        type, status, threshold);
+    }
+
+    /** Persists in-place changes to a connection (e.g. a renewed expiry); does not touch secrets. */
+    @Transactional
+    public Connection save(Connection connection) {
+        return connections.save(connection);
+    }
+
+    @Transactional
+    public void delete(Connection connection) {
+        connections.delete(connection);
     }
 
     /** Decrypts a connection's secret settings; empty when it has none. */
