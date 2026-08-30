@@ -74,3 +74,26 @@ resource "google_secret_manager_secret_iam_member" "slack_token_accessor" {
   role      = "roles/secretmanager.secretAccessor"
   member    = local.runtime_sa
 }
+
+resource "google_secret_manager_secret_iam_member" "meet_oauth_client_secret_accessor" {
+  count     = var.provision_compute ? 1 : 0
+  secret_id = google_secret_manager_secret.meet_oauth_client_secret[0].id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = local.runtime_sa
+}
+
+resource "google_secret_manager_secret_iam_member" "meet_token_key_accessor" {
+  count     = var.provision_compute ? 1 : 0
+  secret_id = google_secret_manager_secret.meet_token_key[0].id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = local.runtime_sa
+}
+
+# Let the Workspace Events API publish Meet events onto the topic (FR-1.1). Gated: set once the exact
+# Google-managed publisher service account is confirmed from the docs, so plans stay clean until then.
+resource "google_pubsub_topic_iam_member" "meet_events_publisher" {
+  count  = var.provision_compute && var.meet_events_publisher_sa != "" ? 1 : 0
+  topic  = google_pubsub_topic.meet_events[0].id
+  role   = "roles/pubsub.publisher"
+  member = "serviceAccount:${var.meet_events_publisher_sa}"
+}

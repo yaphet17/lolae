@@ -47,6 +47,8 @@ public class SecurityConfig {
                     auth.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll();
                     auth.requestMatchers("/actuator/health/**", "/actuator/info").permitAll();
                     auth.requestMatchers(HttpMethod.POST, "/v1/transcripts").permitAll();
+                    // OAuth redirect from Google carries no bearer token; the signed state authenticates it.
+                    auth.requestMatchers(HttpMethod.GET, "/v1/integrations/meet/callback").permitAll();
                     if (authProperties.enabled()) {
                         auth.anyRequest().authenticated();
                     } else {

@@ -3,6 +3,9 @@ import { ProspectService } from '~/services/prospect-service'
 import { RunService } from '~/services/run-service'
 import { UploadService } from '~/services/upload-service'
 import { PrepService } from '~/services/prep-service'
+import { MappingService } from '~/services/mapping-service'
+import { SettingsService } from '~/services/settings-service'
+import { MeetService } from '~/services/meet-service'
 
 // Wires the API services onto the shared Axios instance and provides them as $...Service helpers.
 // Components consume these rather than calling Axios directly.
@@ -19,6 +22,9 @@ export default defineNuxtPlugin({
         runService: new RunService(api),
         uploadService: new UploadService(api),
         prepService: new PrepService(api),
+        mappingService: new MappingService(api),
+        settingsService: new SettingsService(api),
+        meetService: new MeetService(api),
       },
     }
   },

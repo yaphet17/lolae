@@ -27,6 +27,10 @@ resource "google_project_service" "services" {
     "artifactregistry.googleapis.com",
     "cloudbuild.googleapis.com",
     "aiplatform.googleapis.com",
+    "meet.googleapis.com",            # Meet REST API (transcript/conference fetch)
+    "workspaceevents.googleapis.com", # Workspace Events (Meet transcript.fileGenerated → Pub/Sub)
+    "calendar-json.googleapis.com",   # Calendar API (external attendee domains for prospect resolution)
+    "drive.googleapis.com",           # Drive API (download the transcript file)
     "iam.googleapis.com",
     "iamcredentials.googleapis.com", # WIF token exchange (GitHub Actions → deployer SA)
     "sts.googleapis.com",
