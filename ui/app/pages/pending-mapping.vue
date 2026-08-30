@@ -1,6 +1,25 @@
 <script setup lang="ts">
+import type { PendingMapping } from '~/type/lolae'
+
 definePageMeta({ middleware: 'authenticated' })
 useHead({ title: 'Pending mapping' })
+
+const { $mappingService } = useNuxtApp()
+const notice = ref('')
+
+const { data: mappings, pending, error, refresh } = await useAsyncData<PendingMapping[]>(
+  'pending-mappings',
+  async () => {
+    const res = await $mappingService.list()
+    if (!res.isSuccessResponse()) throw new Error(res.error?.message ?? 'Failed to load pending mappings')
+    return res.data ?? []
+  },
+)
+
+async function onResolved() {
+  notice.value = 'Prospect matched — the call is running.'
+  await refresh()
+}
 </script>
 
 <template>
@@ -10,13 +29,33 @@ useHead({ title: 'Pending mapping' })
         Pending mapping
       </h1>
       <p class="text-sm text-muted">
-        Calls whose prospect could not be resolved automatically wait here for a one-click match.
+        Meet calls whose prospect could not be resolved from the attendee domain wait here for a one-click match.
+        Uploads resolve the prospect from the transcript, so they never land here.
       </p>
     </div>
 
+    <p v-if="notice" class="text-sm text-emerald-700">
+      {{ notice }}
+    </p>
+
+    <p v-if="pending" class="text-sm text-muted">
+      Loading…
+    </p>
+    <p v-else-if="error" class="text-sm text-rose-600">
+      {{ error.message }}
+    </p>
     <CommonEmptyState
+      v-else-if="!mappings || mappings.length === 0"
       title="Nothing waiting"
-      hint="Meet ingestion and the resolve-to-prospect queue arrive with Google Meet (Phase 6). Uploads resolve the prospect from the transcript, so they never land here."
+      hint="Every recent call resolved to a prospect automatically."
     />
+    <div v-else class="space-y-3">
+      <MappingResolveCard
+        v-for="mapping in mappings"
+        :key="mapping.runId"
+        :mapping="mapping"
+        @resolved="onResolved"
+      />
+    </div>
   </div>
 </template>

@@ -1,6 +1,5 @@
 package io.lolae.api.ingestion;
 
-import io.lolae.api.common.exception.LolaeException;
 import io.lolae.api.run.Run;
 import io.lolae.api.run.RunService;
 import io.lolae.api.run.RunSource;
@@ -8,12 +7,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -41,7 +36,7 @@ public class TranscriptService {
     }
 
     public UUID ingest(RunSource source, String content, Instant occurredAt) {
-        String hash = sha256(content);
+        String hash = TranscriptHashing.sha256(content);
 
         Optional<Run> existing = runService.findByTranscriptHash(hash);
         if (existing.isPresent()) {
@@ -56,15 +51,5 @@ public class TranscriptService {
         publisher.publish(run.getId());
         log.info("Accepted transcript hash={} run={} source={}", hash, run.getId(), source);
         return run.getId();
-    }
-
-    private String sha256(String content) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(content.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
-        } catch (NoSuchAlgorithmException e) {
-            throw new LolaeException("SHA-256 unavailable: " + e.getMessage());
-        }
     }
 }

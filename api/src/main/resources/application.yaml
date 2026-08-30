@@ -62,6 +62,20 @@ lolae:
     subscription: ${LOLAE_PREP_SUBSCRIPTION:prep.tick.sub}
   meet:
     provider: ${LOLAE_MEET_PROVIDER:noop}         # meet | noop
+    events-topic: ${LOLAE_MEET_EVENTS_TOPIC:meet.events}
+    events-subscription: ${LOLAE_MEET_EVENTS_SUBSCRIPTION:meet.events.sub}
+    notification-topic: ${LOLAE_MEET_NOTIFICATION_TOPIC:}   # full topic, e.g. projects/lolae-506710/topics/meet.events
+    # Per-user OAuth (SaaS): each user connects their own Google account. Secrets from Secret Manager.
+    oauth-client-id: ${LOLAE_MEET_OAUTH_CLIENT_ID:}
+    oauth-client-secret: ${LOLAE_MEET_OAUTH_CLIENT_SECRET:}
+    redirect-uri: ${LOLAE_MEET_REDIRECT_URI:}       # https://<api-host>/v1/integrations/meet/callback
+    token-encryption-key: ${LOLAE_MEET_TOKEN_KEY:}  # base64 32-byte AES key (refresh-token encryption)
+    target-resource: ${LOLAE_MEET_TARGET_RESOURCE:} # Workspace Events target for the user's meetings
+    post-connect-redirect: ${LOLAE_MEET_POST_CONNECT_REDIRECT:/settings}
+    meet-api-base-url: ${LOLAE_MEET_API_BASE_URL:https://meet.googleapis.com/v2}
+    calendar-api-base-url: ${LOLAE_MEET_CALENDAR_API_BASE_URL:https://www.googleapis.com/calendar/v3}
+    subscription-ttl: ${LOLAE_MEET_SUBSCRIPTION_TTL:P7D}
+    renewal-lead-time: ${LOLAE_MEET_RENEWAL_LEAD_TIME:P1D}
   ai:
     provider: ${LOLAE_AI_PROVIDER:canned}         # vertex | canned
     # Must be a Gemini model Vertex serves in your region (e.g. gemini-2.0-flash, gemini-2.5-flash).

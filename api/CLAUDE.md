@@ -44,7 +44,19 @@ and decisions — keep it updated).
     Block Kit via `RestClient` — **no** Slack SDK); `log` default. Agents build a vendor-neutral
     `TeamMessage` (a small sealed `Block` set); the Slack adapter renders it to Block Kit, the log
     adapter to text — Block Kit never leaks past the adapter
-  - `MeetingSource` (`ingestion`) → `GoogleMeetMeetingSource`; `noop` default
+  - `MeetingSource` (`ingestion`) → `GoogleMeetMeetingSource` (`provider=meet`, `RestClient`); `noop` default.
+    **Multi-tenant SaaS** (per-user OAuth): each app user connects their own Google account — `MeetConnection`
+    (`integration/meet`) stores their encrypted refresh token (`TokenCipher`) + a Workspace Events subscription.
+    `fetch(subscriptionName, eventRef)` routes the event to the owning connection (tenant = GIP uid), mints that
+    user's token (`MeetCredentialProvider` + `GoogleOAuthClient`), and returns a `FetchedTranscript` carrying
+    `tenantId` + conference id + external attendee domains (from the meeting's **Calendar event**, minus the rep's
+    own domain — `AttendeeDomains.external`). `MeetIngestionService` resolves the prospect **within the tenant**
+    (`resolveByDomain(tenantId,…)`) and converges onto the run pipeline, or holds the run `PENDING_MAPPING` (never
+    guesses, FR-1.7). The connection lifecycle (`MeetConnectionService`: OAuth connect/callback/disconnect, create
+    subscription, clock-driven renewal FR-1.2) sits behind the `GoogleOAuthClient` + `WorkspaceEventsClient`
+    ports (google adapters gated on `provider=meet`; safe unconfigured defaults otherwise). Tenant scoping so
+    far covers the **Meet write-path only** (`runs`/`prospects.tenant_id`, V7); the read APIs (prospect/run
+    lists) are not yet tenant-scoped — a follow-up.
   Adapters are selected saba-style with `@ConditionalOnProperty(prefix = "lolae.<port>",
   name = "provider", havingValue = "...", matchIfMissing = true on the log/noop one)`. Vendor
   adapters fail fast in their constructor when a required secret is blank (so a misconfigured live
@@ -61,6 +73,10 @@ and decisions — keep it updated).
 - Idempotency: transcript hash / Meet conference-record id dedup at ingestion (FR-1.6),
   and the run's action ledger is consulted before **every** side effect so Pub/Sub
   redelivery never double-posts (NFR-2).
+- Prospect binding: a run that already has `prospectId` set before the pipeline runs (a Meet call resolved
+  by attendee domain, or a resolved pending-mapping) binds the A3 Memory agent to that prospect via
+  `MemoryInput.boundProspectId` — the domain resolution is trusted over the transcript name. Webhook/upload
+  runs carry no `prospectId` and resolve the prospect from the analysis name, as before.
 - Raw transcripts live in GCS in **all environments** (bucket name is per-environment
   config, no local-filesystem storage mode); Postgres stores the URI + hash.
 
