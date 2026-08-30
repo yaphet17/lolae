@@ -2,6 +2,7 @@ package io.lolae.api.run;
 
 import io.lolae.api.common.exception.ResourceNotFoundException;
 import io.lolae.api.common.jpa.JsonMap;
+import io.lolae.api.common.observability.RunTrace;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Limit;
@@ -131,10 +132,12 @@ public class RunService {
             return;
         }
 
-        run.setStatus(RunStatus.RUNNING);
-        orchestrator.execute(run);
-        run.setStatus(RunStatus.COMPLETED);
-        log.info("run={} completed", runId);
+        try (RunTrace.Scope trace = RunTrace.run(runId, run.getTenantId())) {
+            run.setStatus(RunStatus.RUNNING);
+            orchestrator.execute(run);
+            run.setStatus(RunStatus.COMPLETED);
+            log.info("run={} completed", runId);
+        }
     }
 
     @Transactional(readOnly = true)
