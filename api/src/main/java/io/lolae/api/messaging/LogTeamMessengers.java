@@ -3,8 +3,10 @@ package io.lolae.api.messaging;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
+import java.util.UUID;
+
 /**
- * Default {@link TeamMessengers}: every tenant resolves to the {@code log} adapter (DC-3, FR-5.3). Active
+ * Default {@link TeamMessengers}: every account resolves to the {@code log} adapter (DC-3, FR-5.3). Active
  * unless a live messenger provider is selected ({@code lolae.messenger.provider=slack}); keeps local/
  * dry-run runs and tests off the network.
  */
@@ -19,7 +21,7 @@ public class LogTeamMessengers implements TeamMessengers {
     }
 
     @Override
-    public TeamMessenger forTenant(String tenantId) {
+    public TeamMessenger forAccount(UUID accountId) {
         return log;
     }
 }

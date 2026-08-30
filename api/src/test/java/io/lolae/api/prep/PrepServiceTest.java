@@ -1,6 +1,5 @@
 package io.lolae.api.prep;
 
-import io.lolae.api.identity.UserRepository;
 import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessenger;
 import io.lolae.api.prep.PrepService.PrepSummary;
@@ -33,8 +32,7 @@ class PrepServiceTest {
         when(signals.postNewSignals()).thenReturn(List.of());
 
         FailFirstMessenger messenger = new FailFirstMessenger();
-        Prep prep = new Prep(tenant -> messenger, new PrepProperties("#prep", 3, "prep.tick", "prep.tick.sub"),
-                mock(UserRepository.class));
+        Prep prep = new Prep(account -> messenger, new PrepProperties("#prep", 3, "prep.tick", "prep.tick.sub"));
 
         PrepSummary summary = new PrepService(prospects, prep, signals).runTick();
 
