@@ -179,6 +179,12 @@ variable "meet_target_resource" {
   default     = ""
 }
 
+variable "meet_post_connect_redirect" {
+  description = "Where the OAuth callback bounces the user back to after connecting, e.g. https://<ui-host>/settings."
+  type        = string
+  default     = "/settings"
+}
+
 variable "meet_events_publisher_sa" {
   description = "Google-managed Workspace Events service account granted publish on the meet.events topic."
   type        = string
