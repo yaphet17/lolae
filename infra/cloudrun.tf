@@ -1,9 +1,9 @@
-# Live Jira/Slack actions turn on only when their token(s) are supplied; otherwise the service keeps
-# the log providers so production stays deployable before the integrations are configured (FR-5).
+# Multi-tenant SaaS (Phase 8): each customer connects their own Jira/Slack, so the tenant-resolving
+# adapters turn on together as soon as the credential-encryption key is present; otherwise the service
+# keeps the log providers so production stays deployable before the key is set (FR-5, DC-3).
 locals {
-  enable_jira  = var.provision_compute && var.jira_token != "" && var.jira_base_url != "" && var.jira_email != "" && var.jira_project_key != ""
-  enable_slack = var.provision_compute && var.slack_token != ""
-  enable_meet  = var.provision_compute && var.google_client_id != "" && var.google_client_secret != "" && var.meet_token_key != "" && var.meet_redirect_uri != ""
+  enable_integrations = var.provision_compute && var.token_encryption_key != ""
+  enable_meet         = var.provision_compute && var.google_client_id != "" && var.google_client_secret != "" && var.meet_token_key != "" && var.meet_redirect_uri != ""
 }
 
 # Single Cloud Run service — serves HTTP and streams the Pub/Sub subscription (D2). The webhook is
@@ -85,15 +85,16 @@ resource "google_cloud_run_v2_service" "api" {
         name  = "LOLAE_PUBSUB_AUTO_PROVISION"
         value = "false"
       }
-      # Adapter selection. Jira/Slack switch to their live adapters only when their tokens are set
-      # (local.enable_*), otherwise the log providers keep the service deployable (FR-5.3, DC-3).
+      # Adapter selection. With the encryption key present, the tenant-resolving Jira/Slack adapters are
+      # active (each customer connects their own); otherwise the log providers keep the service
+      # deployable (FR-5.3, DC-3).
       env {
         name  = "LOLAE_TICKETS_PROVIDER"
-        value = local.enable_jira ? "jira" : "log"
+        value = local.enable_integrations ? "jira" : "log"
       }
       env {
         name  = "LOLAE_MESSENGER_PROVIDER"
-        value = local.enable_slack ? "slack" : "log"
+        value = local.enable_integrations ? "slack" : "log"
       }
       env {
         name  = "LOLAE_AI_PROVIDER"
@@ -152,50 +153,20 @@ resource "google_cloud_run_v2_service" "api" {
           }
         }
       }
-      # Non-secret Jira/Slack config (read by the adapters only when their provider is active).
-      env {
-        name  = "LOLAE_JIRA_BASE_URL"
-        value = var.jira_base_url
-      }
-      env {
-        name  = "LOLAE_JIRA_EMAIL"
-        value = var.jira_email
-      }
-      env {
-        name  = "LOLAE_JIRA_PROJECT_KEY"
-        value = var.jira_project_key
-      }
-      env {
-        name  = "LOLAE_JIRA_ISSUE_TYPE"
-        value = var.jira_issue_type
-      }
-      env {
-        name  = "LOLAE_SLACK_CHANNEL"
-        value = var.slack_channel
-      }
+      # App-level default channel name for briefings/prep. Each connected tenant overrides it with their
+      # own channel; this is the fallback the log adapter records against.
       env {
         name  = "LOLAE_BRIEFING_CHANNEL"
         value = var.slack_channel
       }
+      # Encrypts the Slack/Jira credentials each tenant connects (multi-tenant SaaS, Phase 8).
       dynamic "env" {
-        for_each = local.enable_jira ? [1] : []
+        for_each = local.enable_integrations ? [1] : []
         content {
-          name = "LOLAE_JIRA_API_TOKEN"
+          name = "LOLAE_TOKEN_ENCRYPTION_KEY"
           value_source {
             secret_key_ref {
-              secret  = google_secret_manager_secret.jira_token[0].secret_id
-              version = "latest"
-            }
-          }
-        }
-      }
-      dynamic "env" {
-        for_each = local.enable_slack ? [1] : []
-        content {
-          name = "LOLAE_SLACK_TOKEN"
-          value_source {
-            secret_key_ref {
-              secret  = google_secret_manager_secret.slack_token[0].secret_id
+              secret  = google_secret_manager_secret.token_encryption_key[0].secret_id
               version = "latest"
             }
           }

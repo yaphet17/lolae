@@ -64,7 +64,7 @@ class BacklogDedupTest {
     @Test
     void secondIdenticalRequestCommentsInsteadOfCreatingADuplicate() {
         canned.enqueue(featureCall("Widgetize", "widget-export"));
-        UUID run1 = runService.createPending(RunSource.WEBHOOK, hash(), "gs://b/1.txt", null).getId();
+        UUID run1 = runService.createPending(RunSource.WEBHOOK, null, hash(), "gs://b/1.txt", null).getId();
         runService.execute(run1);
 
         List<Action> run1Actions = actions.findByRunId(run1);
@@ -75,7 +75,7 @@ class BacklogDedupTest {
 
         canned.enqueue(featureCall("Widgetize", "widget-export"));
         canned.enqueue(new DedupVerdict(true, "same export capability"));
-        UUID run2 = runService.createPending(RunSource.WEBHOOK, hash(), "gs://b/2.txt", null).getId();
+        UUID run2 = runService.createPending(RunSource.WEBHOOK, null, hash(), "gs://b/2.txt", null).getId();
         runService.execute(run2);
 
         List<Action> run2Actions = actions.findByRunId(run2);

@@ -67,7 +67,7 @@ class ResearchPipelineTest {
         canned.enqueueGrounded("Globex is a Series C logistics platform; raised $80M in 2025.",
                 "https://news.example/globex", "https://globex.example/about");
 
-        UUID runId = runService.createPending(RunSource.WEBHOOK, hash(), "gs://b/1.txt", null).getId();
+        UUID runId = runService.createPending(RunSource.WEBHOOK, null, hash(), "gs://b/1.txt", null).getId();
         runService.execute(runId);
 
         Prospect globex = prospects.findBySlug("globex").orElseThrow();
@@ -83,7 +83,7 @@ class ResearchPipelineTest {
         // Model produced text but no grounding sources — nothing may enter the profile (FR-3.1).
         canned.enqueueGrounded("Initech might be a software company.");
 
-        UUID runId = runService.createPending(RunSource.WEBHOOK, hash(), "gs://b/2.txt", null).getId();
+        UUID runId = runService.createPending(RunSource.WEBHOOK, null, hash(), "gs://b/2.txt", null).getId();
         runService.execute(runId);
 
         Prospect initech = prospects.findBySlug("initech").orElseThrow();

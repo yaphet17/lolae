@@ -35,10 +35,15 @@ public class TranscriptService {
         this.clock = clock;
     }
 
-    public UUID ingest(RunSource source, String content, Instant occurredAt) {
+    /**
+     * Ingests a transcript for {@code tenantId} (the uploading user, so their run's actions route to their
+     * connected Jira/Slack; null for the machine webhook, which carries no user). Idempotent on the
+     * transcript hash (FR-1.6).
+     */
+    public UUID ingest(RunSource source, String tenantId, String content, Instant occurredAt) {
         String hash = TranscriptHashing.sha256(content);
 
-        Optional<Run> existing = runService.findByTranscriptHash(hash);
+        Optional<Run> existing = runService.findByTranscriptHashForTenant(tenantId, hash);
         if (existing.isPresent()) {
             UUID runId = existing.get().getId();
             log.info("Duplicate transcript hash={} — returning existing run={} (FR-1.6)", hash, runId);
@@ -47,7 +52,7 @@ public class TranscriptService {
 
         String uri = transcriptStore.store(hash, content);
         Instant occurred = occurredAt != null ? occurredAt : Instant.now(clock);
-        Run run = runService.createPending(source, hash, uri, occurred);
+        Run run = runService.createPending(source, tenantId, hash, uri, occurred);
         publisher.publish(run.getId());
         log.info("Accepted transcript hash={} run={} source={}", hash, run.getId(), source);
         return run.getId();

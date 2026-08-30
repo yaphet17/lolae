@@ -10,7 +10,11 @@ import java.util.UUID;
 
 public interface RunRepository extends JpaRepository<Run, UUID> {
 
-    Optional<Run> findByTranscriptHash(String transcriptHash);
+    // Transcript-hash dedup (FR-1.6) is scoped to the tenant so two customers ingesting the same transcript
+    // get separate runs; the tenant-less machine webhook dedups within the null-tenant space.
+    Optional<Run> findByTenantIdAndTranscriptHash(String tenantId, String transcriptHash);
+
+    Optional<Run> findByTranscriptHashAndTenantIdIsNull(String transcriptHash);
 
     Optional<Run> findByMeetConferenceId(String meetConferenceId);
 

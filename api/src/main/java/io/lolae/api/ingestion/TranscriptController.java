@@ -28,7 +28,9 @@ public class TranscriptController {
     @PostMapping
     @ResponseStatus(HttpStatus.ACCEPTED)
     public AcceptedResponse ingest(@Valid @RequestBody TranscriptRequest request) {
-        UUID runId = transcriptService.ingest(RunSource.WEBHOOK, request.getContent(), request.getOccurredAt());
+        // Machine webhook: no user session, so no tenant — its actions run on the log/dry-run adapters.
+        UUID runId = transcriptService.ingest(RunSource.WEBHOOK, null, request.getContent(),
+                request.getOccurredAt());
         return new AcceptedResponse(runId);
     }
 

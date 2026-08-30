@@ -16,10 +16,13 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Verifies the Google Identity Platform ID token on user-facing requests (D8, POC pattern). A valid
- * token sets the security context to the Firebase user; the webhook path is left to its own filter.
+ * token from a verified account sets the security context to the Firebase user; the webhook path is left
+ * to its own filter. An unverified email+password account is treated as unauthenticated (→ 401), so the
+ * verification gate holds even if the client bypasses the browser flow ({@link VerifiedEmailPolicy}).
  */
 @Component
 @ConditionalOnProperty(prefix = "lolae.auth", name = "enabled", havingValue = "true", matchIfMissing = true)
@@ -48,12 +51,27 @@ public class GipAuthenticationFilter extends OncePerRequestFilter {
         }
         try {
             FirebaseToken token = firebaseAuth.verifyIdToken(header.substring(BEARER.length()));
-            var authentication = new UsernamePasswordAuthenticationToken(
-                    token, null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
-            SecurityContextHolder.getContext().setAuthentication(authentication);
+            if (VerifiedEmailPolicy.accepts(token.isEmailVerified(), signInProvider(token))) {
+                var authentication = new UsernamePasswordAuthenticationToken(
+                        token, null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
+                SecurityContextHolder.getContext().setAuthentication(authentication);
+            } else {
+                SecurityContextHolder.clearContext();
+            }
         } catch (Throwable t) {
             SecurityContextHolder.clearContext();
         }
         filterChain.doFilter(request, response);
+    }
+
+    /** The Identity Platform sign-in method from the token's {@code firebase.sign_in_provider} claim. */
+    private static String signInProvider(FirebaseToken token) {
+        if (token.getClaims().get("firebase") instanceof Map<?, ?> firebase) {
+            Object provider = firebase.get("sign_in_provider");
+            if (provider != null) {
+                return provider.toString();
+            }
+        }
+        return null;
     }
 }

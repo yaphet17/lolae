@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class BriefingCompositionTest {
 
     private final CapturingMessenger messenger = new CapturingMessenger();
-    private final Briefing briefing = new Briefing(messenger, new BriefingProperties("#test"));
+    private final Briefing briefing = new Briefing(tenant -> messenger, new BriefingProperties("#test"));
 
     @Test
     void composesFullBriefingWithDeltasTicketsAndSkippedSteps() {
@@ -43,7 +43,7 @@ class BriefingCompositionTest {
         BacklogResult backlog = new BacklogResult(List.of(
                 new TicketOutcome("SSO", Action.CREATED, "ACME-1", "https://acme.atlassian.net/browse/ACME-1")));
 
-        briefing.invoke(new BriefingInput(prospect, analysis, deltas, backlog,
+        briefing.invoke(new BriefingInput(null, prospect, analysis, deltas, backlog,
                 "Acme is a Series B fintech; recently raised $40M.", List.of("Prep")));
 
         assertThat(messenger.channel).isEqualTo("#test");
@@ -62,7 +62,7 @@ class BriefingCompositionTest {
 
     @Test
     void unanalyzableRunStillPostsAGap() {
-        briefing.invoke(new BriefingInput(null, null, null, null, null,
+        briefing.invoke(new BriefingInput(null, null, null, null, null, null,
                 List.of("Analyst", "Memory", "Backlog")));
 
         assertThat(header(messenger.captured)).isEqualTo("Unattributed call");
