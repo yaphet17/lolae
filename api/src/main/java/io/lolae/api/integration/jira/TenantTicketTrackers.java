@@ -1,6 +1,7 @@
 package io.lolae.api.integration.jira;
 
 import io.lolae.api.backlog.LogTicketTracker;
+import io.lolae.api.backlog.SimulatedTicketTracker;
 import io.lolae.api.backlog.TicketTracker;
 import io.lolae.api.backlog.TicketTrackers;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -12,23 +13,27 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Multi-tenant {@link TicketTrackers}: resolves the run owner's connected Jira, or the {@code log} adapter
- * when the tenant has not connected one (so the pipeline degrades to simulated actions, never fails).
- * Active when {@code lolae.tickets.provider=jira}. Built adapters are cached per tenant and rebuilt when
- * the connection changes (its {@code updatedAt} fingerprint), so a reconnect with new credentials takes
- * effect without a restart.
+ * Multi-tenant {@link TicketTrackers}: resolves the run owner's connected Jira, or a <b>simulated</b>
+ * adapter when the tenant has not connected one — the pipeline degrades to a simulated action (recorded
+ * {@code simulated=true} on the ledger), never a real write and never a failure. Active when
+ * {@code lolae.tickets.provider=jira}. Built adapters are cached per tenant and rebuilt when the
+ * connection changes (its {@code updatedAt} fingerprint), so a reconnect takes effect without a restart.
  */
 @Component
 @ConditionalOnProperty(prefix = "lolae.tickets", name = "provider", havingValue = "jira")
 public class TenantTicketTrackers implements TicketTrackers {
 
+    /** Bound on distinct tenants held in the adapter cache; cleared wholesale past it (adapters rebuild). */
+    private static final int MAX_CACHED = 1024;
+
     private final JiraConnectionService connections;
     private final TicketTracker fallback;
     private final ConcurrentHashMap<String, Cached> cache = new ConcurrentHashMap<>();
 
-    public TenantTicketTrackers(JiraConnectionService connections, LogTicketTracker fallback) {
+    public TenantTicketTrackers(JiraConnectionService connections, LogTicketTracker log) {
         this.connections = connections;
-        this.fallback = fallback;
+        // No connection ⇒ nothing is really filed; mark the action simulated so the ledger is truthful.
+        this.fallback = new SimulatedTicketTracker(log);
     }
 
     @Override
@@ -47,6 +52,9 @@ public class TenantTicketTrackers implements TicketTrackers {
             return cached.tracker();
         }
         TicketTracker tracker = new JiraTicketTracker(connections.toConfig(connection.get()));
+        if (cache.size() >= MAX_CACHED) {
+            cache.clear();
+        }
         cache.put(tenantId, new Cached(fingerprint, tracker));
         return tracker;
     }

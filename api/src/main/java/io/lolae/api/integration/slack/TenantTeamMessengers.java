@@ -1,6 +1,7 @@
 package io.lolae.api.integration.slack;
 
 import io.lolae.api.messaging.LogTeamMessenger;
+import io.lolae.api.messaging.SimulatedTeamMessenger;
 import io.lolae.api.messaging.TeamMessenger;
 import io.lolae.api.messaging.TeamMessengers;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -12,22 +13,27 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Multi-tenant {@link TeamMessengers}: resolves the owner's connected Slack, or the {@code log} adapter
- * when the tenant has not connected one (so the pipeline degrades to a simulated post, never fails). Active
- * when {@code lolae.messenger.provider=slack}. Built adapters are cached per tenant and rebuilt when the
+ * Multi-tenant {@link TeamMessengers}: resolves the owner's connected Slack, or a <b>simulated</b> adapter
+ * when the tenant has not connected one — the pipeline degrades to a simulated post (recorded
+ * {@code simulated=true} on the ledger), never a real post and never a failure. Active when
+ * {@code lolae.messenger.provider=slack}. Built adapters are cached per tenant and rebuilt when the
  * connection changes (its {@code updatedAt} fingerprint), so a reconnect takes effect without a restart.
  */
 @Component
 @ConditionalOnProperty(prefix = "lolae.messenger", name = "provider", havingValue = "slack")
 public class TenantTeamMessengers implements TeamMessengers {
 
+    /** Bound on distinct tenants held in the adapter cache; cleared wholesale past it (adapters rebuild). */
+    private static final int MAX_CACHED = 1024;
+
     private final SlackConnectionService connections;
     private final TeamMessenger fallback;
     private final ConcurrentHashMap<String, Cached> cache = new ConcurrentHashMap<>();
 
-    public TenantTeamMessengers(SlackConnectionService connections, LogTeamMessenger fallback) {
+    public TenantTeamMessengers(SlackConnectionService connections, LogTeamMessenger log) {
         this.connections = connections;
-        this.fallback = fallback;
+        // No connection ⇒ nothing is really posted; mark it simulated so the ledger is truthful.
+        this.fallback = new SimulatedTeamMessenger(log);
     }
 
     @Override
@@ -46,6 +52,9 @@ public class TenantTeamMessengers implements TeamMessengers {
             return cached.messenger();
         }
         TeamMessenger messenger = new SlackTeamMessenger(connections.toConfig(connection.get()));
+        if (cache.size() >= MAX_CACHED) {
+            cache.clear();
+        }
         cache.put(tenantId, new Cached(fingerprint, messenger));
         return messenger;
     }

@@ -49,8 +49,9 @@ and decisions — keep it updated).
     `forTenant(tenantId)`; `Tenant*` impls (`provider=jira`/`slack`) build+cache the adapter from that
     tenant's stored `JiraConnection`/`SlackConnection` (`integration/*`, owner = GIP uid; API/bot token
     encrypted at rest with `common/security/SecretCipher`, `lolae.security.token-encryption-key`), and the
-    `Log*` impls (default) return the always-present log adapter. A tenant with no connection resolves to
-    the log adapter (degrade, never fail). `run.tenant_id` is threaded through the pipeline (Backlog/Briefing
+    `Log*` impls (default) return the always-present log adapter. A tenant with no connection resolves to a
+    **simulated** adapter (`Simulated{TicketTracker,TeamMessenger}` wrapping the log adapter, `simulated()`
+    always true) so the ledger stays truthful — degrade, never a real write, never fail. `run.tenant_id` is threaded through the pipeline (Backlog/Briefing
     from the run; Prep from the prospect); uploads are stamped with the uploader, the webhook stays null.
     There is **no** global `JiraProperties`/`SlackProperties` — credentials live only in the connection tables.
   - `MeetingSource` (`ingestion`) → `GoogleMeetMeetingSource` (`provider=meet`, `RestClient`); `noop` default.
@@ -111,7 +112,7 @@ and decisions — keep it updated).
 
 - Never trust the client; only the verified Google Identity Platform ID token identifies the user. The security filter verifies the bearer token with the Firebase Admin SDK (`FirebaseAuth.verifyIdToken`) — see the POC at `~/IdeaProjects/Personal/gip/springboot-gip` for the pattern (a `OncePerRequestFilter` that sets the `SecurityContext`). Auth is enforced at the controller layer; services receive the current user as a parameter.
 - **Email verification is a server-side gate, not just UX (Phase 8):** `GipAuthenticationFilter` rejects a verified token whose sign-in provider is `password` but whose email is unverified (`VerifiedEmailPolicy.accepts(emailVerified, signInProvider)`), so bypassing the browser flow does not grant access. Federated providers (Google) are accepted regardless — the provider already vouches for the address.
-- **Integration credentials are encrypted at rest:** Slack bot tokens and Jira API tokens go through `common/security/SecretCipher` (AES-256-GCM, `lolae.security.token-encryption-key`) before they hit the DB, and are never returned to the client (write-only; `status` endpoints omit them). Meet refresh tokens use their own `integration/meet/TokenCipher` — separate cipher, separate key (unifying them is an open follow-up).
+- **Integration credentials are encrypted at rest:** Slack bot tokens and Jira API tokens go through `common/security/SecretCipher` (AES-256-GCM, `lolae.security.token-encryption-key`) before they hit the DB, and are never returned to the client (write-only; `status` endpoints omit them). `SecretCipher` and Meet's `integration/meet/TokenCipher` share the `common/security/AesGcm` crypto helper (one implementation) but keep **separate keys** — each concern loads its own from its own Secret Manager entry.
 - The transcript webhook (`POST /v1/transcripts`) authenticates machine callers with its own bearer token, not a user session.
 - Protected-resource lookups include the current scope in the query itself (derived `findByIdAnd...` returning `Optional`, throw not-found when empty) — never fetch by id and compare in Java.
 - Entities are always mapped to DTOs without sensitive fields before returning to the client.

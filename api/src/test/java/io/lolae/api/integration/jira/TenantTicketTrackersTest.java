@@ -19,18 +19,23 @@ import static org.mockito.Mockito.when;
 class TenantTicketTrackersTest {
 
     private final JiraConnectionService connections = Mockito.mock(JiraConnectionService.class);
-    private final LogTicketTracker fallback = new LogTicketTracker(new DryRunProperties(true));
-    private final TenantTicketTrackers trackers = new TenantTicketTrackers(connections, fallback);
+    // Dry-run off, so a false simulated() would surface if the fallback were the raw log adapter.
+    private final TenantTicketTrackers trackers =
+            new TenantTicketTrackers(connections, new LogTicketTracker(new DryRunProperties(false)));
 
     @Test
-    void nullTenantResolvesToLogAdapter() {
-        assertThat(trackers.forTenant(null)).isSameAs(fallback);
+    void nullTenantResolvesToSimulatedFallback() {
+        TicketTracker resolved = trackers.forTenant(null);
+        assertThat(resolved).isNotInstanceOf(JiraTicketTracker.class);
+        assertThat(resolved.simulated()).isTrue(); // no real Jira write — ledger stays truthful
     }
 
     @Test
-    void unconnectedTenantResolvesToLogAdapter() {
+    void unconnectedTenantResolvesToSimulatedFallback() {
         when(connections.find("tenant-a")).thenReturn(Optional.empty());
-        assertThat(trackers.forTenant("tenant-a")).isSameAs(fallback);
+        TicketTracker resolved = trackers.forTenant("tenant-a");
+        assertThat(resolved).isNotInstanceOf(JiraTicketTracker.class);
+        assertThat(resolved.simulated()).isTrue();
     }
 
     @Test

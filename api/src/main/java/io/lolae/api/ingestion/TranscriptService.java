@@ -43,7 +43,7 @@ public class TranscriptService {
     public UUID ingest(RunSource source, String tenantId, String content, Instant occurredAt) {
         String hash = TranscriptHashing.sha256(content);
 
-        Optional<Run> existing = runService.findByTranscriptHash(hash);
+        Optional<Run> existing = runService.findByTranscriptHashForTenant(tenantId, hash);
         if (existing.isPresent()) {
             UUID runId = existing.get().getId();
             log.info("Duplicate transcript hash={} — returning existing run={} (FR-1.6)", hash, runId);

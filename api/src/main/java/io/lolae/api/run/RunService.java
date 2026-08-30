@@ -27,8 +27,11 @@ public class RunService {
         this.orchestrator = orchestrator;
     }
 
-    public Optional<Run> findByTranscriptHash(String transcriptHash) {
-        return runs.findByTranscriptHash(transcriptHash);
+    /** Transcript-hash dedup scoped to the tenant (FR-1.6); the tenant-less webhook uses the null space. */
+    public Optional<Run> findByTranscriptHashForTenant(String tenantId, String transcriptHash) {
+        return tenantId == null
+                ? runs.findByTranscriptHashAndTenantIdIsNull(transcriptHash)
+                : runs.findByTenantIdAndTranscriptHash(tenantId, transcriptHash);
     }
 
     public Optional<Run> findByMeetConferenceId(String meetConferenceId) {

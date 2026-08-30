@@ -68,7 +68,7 @@ public class MeetIngestionService {
         }
 
         String hash = TranscriptHashing.sha256(transcript.content());
-        Optional<Run> byHash = runService.findByTranscriptHash(hash);
+        Optional<Run> byHash = runService.findByTranscriptHashForTenant(transcript.tenantId(), hash);
         if (byHash.isPresent()) {
             log.info("meet transcript hash={} already ingested run={} (FR-1.6)", hash, byHash.get().getId());
             return Optional.of(byHash.get().getId());
