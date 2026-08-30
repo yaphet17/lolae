@@ -107,6 +107,10 @@ resource "google_cloud_run_v2_service" "api" {
         value = var.meet_target_resource
       }
       env {
+        name  = "LOLAE_MEET_POST_CONNECT_REDIRECT"
+        value = var.meet_post_connect_redirect
+      }
+      env {
         name  = "LOLAE_MEET_NOTIFICATION_TOPIC"
         value = var.provision_compute ? google_pubsub_topic.meet_events[0].id : ""
       }

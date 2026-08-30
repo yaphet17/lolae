@@ -40,6 +40,8 @@ public class GoogleWorkspaceEventsClient implements WorkspaceEventsClient {
     @Override
     public Subscription create(String accessToken, String targetResource, String topic,
                                Duration ttl, Instant now) {
+        // Meet does not support payloadOptions.includeResource (Chat only); the event still carries the
+        // transcript resource name, which is all the ingestion fetch needs.
         JsonNode response = client.post()
                 .uri("/subscriptions")
                 .header("Authorization", "Bearer " + accessToken)
@@ -48,18 +50,28 @@ public class GoogleWorkspaceEventsClient implements WorkspaceEventsClient {
                         "targetResource", targetResource,
                         "eventTypes", List.of(EVENT_TYPE),
                         "notificationEndpoint", Map.of("pubsubTopic", topic),
-                        "payloadOptions", Map.of("includeResource", true),
                         "ttl", ttl.toSeconds() + "s"))
                 .retrieve()
                 .body(JsonNode.class);
         if (response == null) {
             throw new LolaeException("Workspace Events create returned empty body");
         }
-        String name = response.path("name").asString(null);
+        // create returns a completed long-running operation wrapping the Subscription resource.
+        JsonNode subscription = response.has("response") ? response.path("response") : response;
+        String name = subscription.path("name").asString(null);
         if (name == null) {
             throw new LolaeException("Workspace Events create returned no subscription name");
         }
-        return new Subscription(name, now.plus(ttl));
+        Instant expireTime = parseInstant(subscription.path("expireTime").asString(null));
+        return new Subscription(name, expireTime != null ? expireTime : now.plus(ttl));
+    }
+
+    private Instant parseInstant(String value) {
+        try {
+            return value == null || value.isBlank() ? null : Instant.parse(value);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     @Override
