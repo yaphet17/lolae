@@ -1,67 +1,98 @@
-# Cloud Build CD — build the api and ui images, push them to Artifact Registry, and roll both out to
+# Cloud Build CD — build the api and/or ui images, push them to Artifact Registry, and roll them out to
 # their Cloud Run services. The `lolae-deploy-main` trigger is manual (API-invoked), not push: GitHub
 # Actions CI (`.github/workflows/ci.yml`) runs the Gradle tests + UI checks on a push to `main` and only
 # invokes this trigger once they pass, so this pipeline is build + deploy only. It runs as the dedicated
 # `lolae-cloudbuild` service account; each deploy is a surgical `gcloud run services update --image`, so
 # Cloud Build owns the running images (both Cloud Run services have `ignore_changes = [image]`).
+#
+# `_DEPLOY_TARGET` selects what to roll out: `all` (default — both services), `api`, or `ui`. CI passes
+# it through (`--substitutions=_DEPLOY_TARGET=...`) so the api and ui can be deployed independently — a
+# push that only touches one service skips the other's build/push/deploy. Each step is guarded by the
+# target, so an unselected service is never rebuilt or rolled.
 steps:
   - id: build-api
     name: gcr.io/cloud-builders/docker
     dir: api # Dockerfile + Gradle build context live under api/
+    entrypoint: bash
     args:
-      - build
-      - -t
-      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE}:$COMMIT_SHA
-      - .
+      - -c
+      - |
+        if [ "$_DEPLOY_TARGET" = "all" ] || [ "$_DEPLOY_TARGET" = "api" ]; then
+          docker build -t ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE}:$COMMIT_SHA .
+        else
+          echo "skip build-api (_DEPLOY_TARGET=$_DEPLOY_TARGET)"
+        fi
 
   - id: build-ui
     name: gcr.io/cloud-builders/docker
     dir: ui # Nuxt build context lives under ui/
+    entrypoint: bash
     args:
-      - build
-      - -t
-      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_UI_IMAGE}:$COMMIT_SHA
-      - .
+      - -c
+      - |
+        if [ "$_DEPLOY_TARGET" = "all" ] || [ "$_DEPLOY_TARGET" = "ui" ]; then
+          docker build -t ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_UI_IMAGE}:$COMMIT_SHA .
+        else
+          echo "skip build-ui (_DEPLOY_TARGET=$_DEPLOY_TARGET)"
+        fi
 
   - id: push-api
     name: gcr.io/cloud-builders/docker
+    entrypoint: bash
     args:
-      - push
-      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE}:$COMMIT_SHA
+      - -c
+      - |
+        if [ "$_DEPLOY_TARGET" = "all" ] || [ "$_DEPLOY_TARGET" = "api" ]; then
+          docker push ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE}:$COMMIT_SHA
+        else
+          echo "skip push-api (_DEPLOY_TARGET=$_DEPLOY_TARGET)"
+        fi
 
   - id: push-ui
     name: gcr.io/cloud-builders/docker
+    entrypoint: bash
     args:
-      - push
-      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_UI_IMAGE}:$COMMIT_SHA
+      - -c
+      - |
+        if [ "$_DEPLOY_TARGET" = "all" ] || [ "$_DEPLOY_TARGET" = "ui" ]; then
+          docker push ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_UI_IMAGE}:$COMMIT_SHA
+        else
+          echo "skip push-ui (_DEPLOY_TARGET=$_DEPLOY_TARGET)"
+        fi
 
   - id: deploy-api
     name: gcr.io/google.com/cloudsdktool/cloud-sdk
-    entrypoint: gcloud
+    entrypoint: bash
     args:
-      - run
-      - services
-      - update
-      - ${_SERVICE}
-      - --region=${_REGION}
-      - --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE}:$COMMIT_SHA
-      - --quiet
+      - -c
+      - |
+        if [ "$_DEPLOY_TARGET" = "all" ] || [ "$_DEPLOY_TARGET" = "api" ]; then
+          gcloud run services update ${_SERVICE} \
+            --region=${_REGION} \
+            --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE}:$COMMIT_SHA \
+            --quiet
+        else
+          echo "skip deploy-api (_DEPLOY_TARGET=$_DEPLOY_TARGET)"
+        fi
 
   - id: deploy-ui
     name: gcr.io/google.com/cloudsdktool/cloud-sdk
-    entrypoint: gcloud
+    entrypoint: bash
     args:
-      - run
-      - services
-      - update
-      - ${_UI_SERVICE}
-      - --region=${_REGION}
-      - --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_UI_IMAGE}:$COMMIT_SHA
-      - --quiet
+      - -c
+      - |
+        if [ "$_DEPLOY_TARGET" = "all" ] || [ "$_DEPLOY_TARGET" = "ui" ]; then
+          gcloud run services update ${_UI_SERVICE} \
+            --region=${_REGION} \
+            --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_UI_IMAGE}:$COMMIT_SHA \
+            --quiet
+        else
+          echo "skip deploy-ui (_DEPLOY_TARGET=$_DEPLOY_TARGET)"
+        fi
 
-images:
-  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE}:$COMMIT_SHA
-  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_UI_IMAGE}:$COMMIT_SHA
+# NOTE: images are pushed by the guarded push steps above, not an `images:` block — a top-level `images:`
+# list is pushed unconditionally at the end and would fail for a single-service deploy (the unselected
+# image is never built).
 
 substitutions:
   _REGION: us-central1
@@ -70,6 +101,7 @@ substitutions:
   _SERVICE: lolae-api
   _UI_IMAGE: ui
   _UI_SERVICE: lolae-ui
+  _DEPLOY_TARGET: all # all | api | ui
 
 options:
   # A user-specified build SA cannot write to the default (legacy) logs bucket, so stream to Cloud
