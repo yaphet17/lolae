@@ -60,7 +60,7 @@ class DryRunTest {
     @Test
     void dryRunCompletesWithSimulatedActionsOnly() {
         canned.enqueue(featureCall());
-        UUID runId = runService.createPending(RunSource.WEBHOOK, hash(), "gs://b/dry.txt", null).getId();
+        UUID runId = runService.createPending(RunSource.WEBHOOK, null, hash(), "gs://b/dry.txt", null).getId();
         runService.execute(runId);
 
         List<Action> entries = actions.findByRunId(runId);

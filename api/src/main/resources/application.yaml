@@ -39,24 +39,22 @@ lolae:
   # credentialed cross-origin requests are not accepted from arbitrary sites.
   cors:
     allowed-origins: ${LOLAE_CORS_ALLOWED_ORIGINS:*}
+  # Integration credentials that users connect (Slack bot tokens, Jira API tokens) are encrypted at
+  # rest with this key (base64 32-byte AES) — from Secret Manager in production; blank locally until a
+  # user connects an integration.
+  security:
+    token-encryption-key: ${LOLAE_TOKEN_ENCRYPTION_KEY:}
   # DRY_RUN (FR-5.3, DC-3): with the default log providers this alone makes A4/A5 record simulated
-  # ledger actions and perform no external calls. Going live means setting the providers below.
+  # ledger actions and perform no external calls. Going live means selecting the providers below.
   dry-run: ${DRY_RUN:false}
-  # Port adapter selection (§2.1). Vendor settings are read only when their provider is selected;
-  # secrets come from the environment (empty otherwise) and the vendor adapter fails fast if blank.
+  # Port adapter selection (§2.1). Multi-tenant SaaS: with provider=jira/slack each customer connects
+  # their own Jira/Slack (per-tenant connection tables); the run owner's connection is resolved at run
+  # time, and a tenant with no connection degrades to the log adapter. With provider=log everything is
+  # simulated (local/dry-run). No global vendor secrets — credentials live in the connection tables.
   tickets:
     provider: ${LOLAE_TICKETS_PROVIDER:log}       # jira | log
-    jira:
-      base-url: ${LOLAE_JIRA_BASE_URL:}
-      email: ${LOLAE_JIRA_EMAIL:}
-      api-token: ${LOLAE_JIRA_API_TOKEN:}
-      project-key: ${LOLAE_JIRA_PROJECT_KEY:}
-      default-issue-type: ${LOLAE_JIRA_ISSUE_TYPE:Task}
   messenger:
     provider: ${LOLAE_MESSENGER_PROVIDER:log}     # slack | log
-    slack:
-      token: ${LOLAE_SLACK_TOKEN:}
-      default-channel: ${LOLAE_SLACK_CHANNEL:#lolae-briefings}
   briefing:
     channel: ${LOLAE_BRIEFING_CHANNEL:#lolae-briefings}
   prep:

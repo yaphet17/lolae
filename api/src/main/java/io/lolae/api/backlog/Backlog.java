@@ -42,13 +42,13 @@ public class Backlog extends Agent<BacklogInput, BacklogResult> {
 
     private final LanguageModel languageModel;
     private final AiProperties ai;
-    private final TicketTracker tickets;
+    private final TicketTrackers trackers;
     private final TicketIndexStore index;
 
-    public Backlog(LanguageModel languageModel, AiProperties ai, TicketTracker tickets, TicketIndexStore index) {
+    public Backlog(LanguageModel languageModel, AiProperties ai, TicketTrackers trackers, TicketIndexStore index) {
         this.languageModel = languageModel;
         this.ai = ai;
-        this.tickets = tickets;
+        this.trackers = trackers;
         this.index = index;
     }
 
@@ -59,6 +59,8 @@ public class Backlog extends Agent<BacklogInput, BacklogResult> {
 
     @Override
     protected BacklogResult run(BacklogInput input) {
+        // Multi-tenant: file into the run owner's connected Jira (or the log adapter when unconnected).
+        TicketTracker tickets = trackers.forTenant(input.tenantId());
         List<TicketOutcome> outcomes = new ArrayList<>();
         for (CallAnalysis.FeatureRequest request : input.analysis().featureRequests()) {
             if (request.request() == null || request.request().isBlank()) {
@@ -68,14 +70,14 @@ public class Backlog extends Agent<BacklogInput, BacklogResult> {
                 outcomes.add(new TicketOutcome(request.request(), Action.SKIPPED, null, null));
                 continue;
             }
-            outcomes.add(groom(request, input));
+            outcomes.add(groom(request, input, tickets));
         }
         return new BacklogResult(outcomes);
     }
 
-    private TicketOutcome groom(CallAnalysis.FeatureRequest request, BacklogInput input) {
+    private TicketOutcome groom(CallAnalysis.FeatureRequest request, BacklogInput input, TicketTracker tickets) {
         float[] vector = languageModel.embed(canonicalText(request));
-        Candidate best = bestCandidate(request, vector);
+        Candidate best = bestCandidate(request, vector, tickets);
 
         if (best != null && judgeSame(request, best)) {
             String slug = input.prospect().getSlug();
@@ -96,7 +98,7 @@ public class Backlog extends Agent<BacklogInput, BacklogResult> {
     }
 
     /** Closest candidate under the shortlist threshold, drawn from the local index and a JQL search. */
-    private Candidate bestCandidate(CallAnalysis.FeatureRequest request, float[] vector) {
+    private Candidate bestCandidate(CallAnalysis.FeatureRequest request, float[] vector, TicketTracker tickets) {
         List<Candidate> candidates = new ArrayList<>();
         for (TicketIndexStore.Candidate c : index.nearest(vector, CANDIDATE_LIMIT, SHORTLIST_DISTANCE)) {
             candidates.add(new Candidate(c.jiraKey(), c.url(), c.featureLabel(), c.distance()));

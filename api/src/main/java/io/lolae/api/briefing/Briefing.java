@@ -11,6 +11,7 @@ import io.lolae.api.messaging.TeamMessage.Header;
 import io.lolae.api.messaging.TeamMessage.Section;
 import io.lolae.api.messaging.TeamMessenger;
 import io.lolae.api.messaging.TeamMessenger.MessageRef;
+import io.lolae.api.messaging.TeamMessengers;
 import io.lolae.api.prospect.Deltas;
 import io.lolae.api.prospect.Prospect;
 import org.springframework.stereotype.Component;
@@ -32,11 +33,11 @@ import static io.lolae.api.messaging.Markdown.orDash;
 @Component
 public class Briefing extends Agent<BriefingInput, MessageRef> {
 
-    private final TeamMessenger messenger;
+    private final TeamMessengers messengers;
     private final BriefingProperties properties;
 
-    public Briefing(TeamMessenger messenger, BriefingProperties properties) {
-        this.messenger = messenger;
+    public Briefing(TeamMessengers messengers, BriefingProperties properties) {
+        this.messengers = messengers;
         this.properties = properties;
     }
 
@@ -48,7 +49,8 @@ public class Briefing extends Agent<BriefingInput, MessageRef> {
     @Override
     protected MessageRef run(BriefingInput input) {
         TeamMessage message = compose(input);
-        return messenger.post(properties.channel(), message);
+        // Multi-tenant: post to the run owner's connected Slack (or the log adapter when unconnected).
+        return messengers.forTenant(input.tenantId()).post(properties.channel(), message);
     }
 
     private TeamMessage compose(BriefingInput input) {

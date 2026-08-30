@@ -5,13 +5,13 @@ import io.lolae.api.analysis.CallAnalysis;
 import io.lolae.api.backlog.Backlog;
 import io.lolae.api.backlog.BacklogInput;
 import io.lolae.api.backlog.BacklogResult;
-import io.lolae.api.backlog.TicketTracker;
+import io.lolae.api.backlog.TicketTrackers;
 import io.lolae.api.briefing.Briefing;
 import io.lolae.api.briefing.BriefingInput;
 import io.lolae.api.common.jpa.JsonMap;
 import io.lolae.api.ingestion.TranscriptStore;
-import io.lolae.api.messaging.TeamMessenger;
 import io.lolae.api.messaging.TeamMessenger.MessageRef;
+import io.lolae.api.messaging.TeamMessengers;
 import io.lolae.api.prospect.Deltas;
 import io.lolae.api.prospect.MemoryAgent;
 import io.lolae.api.prospect.MemoryInput;
@@ -52,14 +52,14 @@ public class Orchestrator {
     private final Backlog backlog;
     private final Briefing briefing;
     private final SignalService signalService;
-    private final TicketTracker tickets;
-    private final TeamMessenger messenger;
+    private final TicketTrackers trackers;
+    private final TeamMessengers messengers;
     private final ObjectMapper objectMapper;
 
     public Orchestrator(ActionLedger ledger, TranscriptStore transcriptStore, Analyst analyst,
                         MemoryAgent memoryAgent, ProspectService prospectService, Researcher researcher,
                         Backlog backlog, Briefing briefing, SignalService signalService,
-                        TicketTracker tickets, TeamMessenger messenger, ObjectMapper objectMapper) {
+                        TicketTrackers trackers, TeamMessengers messengers, ObjectMapper objectMapper) {
         this.ledger = ledger;
         this.transcriptStore = transcriptStore;
         this.analyst = analyst;
@@ -69,8 +69,8 @@ public class Orchestrator {
         this.backlog = backlog;
         this.briefing = briefing;
         this.signalService = signalService;
-        this.tickets = tickets;
-        this.messenger = messenger;
+        this.trackers = trackers;
+        this.messengers = messengers;
         this.objectMapper = objectMapper;
     }
 
@@ -197,9 +197,9 @@ public class Orchestrator {
             return null;
         }
         try {
-            BacklogResult result = backlog.invoke(
-                    new BacklogInput(analysis, prospect, run.getOccurredAtOrCreated(), ledger.actionedFeatures(run)));
-            boolean simulated = tickets.simulated();
+            BacklogResult result = backlog.invoke(new BacklogInput(run.getTenantId(), analysis, prospect,
+                    run.getOccurredAtOrCreated(), ledger.actionedFeatures(run)));
+            boolean simulated = trackers.forTenant(run.getTenantId()).simulated();
             int created = 0;
             int commented = 0;
             for (BacklogResult.TicketOutcome outcome : result.outcomes()) {
@@ -243,10 +243,11 @@ public class Orchestrator {
         try {
             Deltas deltas = memory == null ? null : memory.deltas();
             String researchHighlights = research != null && research.identified() ? research.highlights() : null;
-            MessageRef ref = briefing.invoke(
-                    new BriefingInput(prospect, analysis, deltas, backlogResult, researchHighlights, skipped));
+            MessageRef ref = briefing.invoke(new BriefingInput(run.getTenantId(), prospect, analysis, deltas,
+                    backlogResult, researchHighlights, skipped));
             ledger.record(run, PipelineAgent.BRIEFING, ActionType.SLACK_POST, ActionStatus.SUCCEEDED,
-                    ref.ref(), JsonMap.of("channel", ref.channel()).and("url", ref.url()), messenger.simulated());
+                    ref.ref(), JsonMap.of("channel", ref.channel()).and("url", ref.url()),
+                    messengers.forTenant(run.getTenantId()).simulated());
             log.info("run={} agent=briefing step=succeeded channel={}", run.getId(), ref.channel());
         } catch (Throwable t) {
             ledger.record(run, PipelineAgent.BRIEFING, ActionType.SLACK_POST, ActionStatus.SKIPPED,

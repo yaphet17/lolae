@@ -76,7 +76,7 @@ class AnalystMemoryPipelineTest {
     @Test
     void call1BuildsProfile_call2ComputesDeltas() {
         canned.enqueue(acmeDiscovery());
-        UUID run1 = runService.createPending(RunSource.WEBHOOK, hash(), "gs://test-bucket/t/1.txt", null).getId();
+        UUID run1 = runService.createPending(RunSource.WEBHOOK, null, hash(), "gs://test-bucket/t/1.txt", null).getId();
         runService.execute(run1);
 
         Run first = runs.findById(run1).orElseThrow();
@@ -92,7 +92,7 @@ class AnalystMemoryPipelineTest {
                 .allMatch(o -> o.getStatus() == ObjectionStatus.OPEN);
 
         canned.enqueue(acmeFollowUp());
-        UUID run2 = runService.createPending(RunSource.WEBHOOK, hash(), "gs://test-bucket/t/2.txt", null).getId();
+        UUID run2 = runService.createPending(RunSource.WEBHOOK, null, hash(), "gs://test-bucket/t/2.txt", null).getId();
         runService.execute(run2);
 
         Run second = runs.findById(run2).orElseThrow();
@@ -116,7 +116,7 @@ class AnalystMemoryPipelineTest {
     @Test
     void unanalyzableRun_skipsAnalystAndMemory_butCompletes() {
         // Nothing enqueued: the Analyst's generate() throws, so the step is skipped, not fatal.
-        UUID runId = runService.createPending(RunSource.WEBHOOK, hash(), "gs://test-bucket/t/x.txt", null).getId();
+        UUID runId = runService.createPending(RunSource.WEBHOOK, null, hash(), "gs://test-bucket/t/x.txt", null).getId();
         runService.execute(runId);
 
         Run run = runService.getWithActions(runId);
