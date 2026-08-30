@@ -1,6 +1,7 @@
 package io.lolae.api.common.security;
 
 import io.lolae.api.common.config.AuthProperties;
+import io.lolae.api.common.config.CorsProperties;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,12 +28,15 @@ import java.util.List;
 public class SecurityConfig {
 
     private final AuthProperties authProperties;
+    private final CorsProperties corsProperties;
     private final WebhookAuthFilter webhookAuthFilter;
     private final ObjectProvider<GipAuthenticationFilter> gipAuthenticationFilter;
 
-    public SecurityConfig(AuthProperties authProperties, WebhookAuthFilter webhookAuthFilter,
+    public SecurityConfig(AuthProperties authProperties, CorsProperties corsProperties,
+                          WebhookAuthFilter webhookAuthFilter,
                           ObjectProvider<GipAuthenticationFilter> gipAuthenticationFilter) {
         this.authProperties = authProperties;
+        this.corsProperties = corsProperties;
         this.webhookAuthFilter = webhookAuthFilter;
         this.gipAuthenticationFilter = gipAuthenticationFilter;
     }
@@ -66,7 +70,14 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOriginPatterns(List.of("*"));
+        // A pinned origin list (production) is matched exactly; the "*" default keeps the permissive
+        // pattern for local demo. Credentialed requests from arbitrary origins are only possible under
+        // the permissive default, never when an explicit origin list is configured (NFR-5).
+        if (corsProperties.allowsAnyOrigin()) {
+            configuration.setAllowedOriginPatterns(List.of("*"));
+        } else {
+            configuration.setAllowedOrigins(corsProperties.allowedOrigins());
+        }
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);
