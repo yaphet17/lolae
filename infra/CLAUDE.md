@@ -23,7 +23,11 @@ Platform, Cloud Scheduler — plus the CI/CD identities. Scope and decisions liv
   `lolae-deploy-main` trigger). The trigger is **manual (API-invoked), not push**: on a push to `main`,
   GitHub Actions CI (`../.github/workflows/ci.yml`) re-runs the Gradle tests and only invokes the
   trigger (`gcloud builds triggers run lolae-deploy-main --sha=<commit>`) once they pass — so **deploy
-  is gated on green tests**. Actions authenticates keyless via **Workload Identity Federation** (pool
+  is gated on green tests**. The api and ui deploy **independently**: CI infers a `_DEPLOY_TARGET`
+  (`all` | `api` | `ui`) from the changed paths (a shared change — infra, `cloudbuild.yaml`, workflows,
+  docs — deploys both), and a manual `workflow_dispatch` can force one; each `cloudbuild.yaml` step is
+  guarded by that target, so an unselected service is never rebuilt or rolled. Actions authenticates
+  keyless via **Workload Identity Federation** (pool
   `github-actions-cd`, provider `github`) impersonating the `lolae-gha-deployer` SA; that SA can only start
   builds and actAs the build SA (no stored key). The trigger itself still runs as the dedicated
   `lolae-cloudbuild` SA; its deploy step is a surgical `gcloud run services update --image`, so **CD
