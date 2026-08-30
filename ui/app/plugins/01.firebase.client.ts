@@ -31,7 +31,14 @@ export default defineNuxtPlugin(async () => {
     }, 5000)
     onAuthStateChanged(auth, (user) => {
       clearTimeout(timer)
-      store.setUser(user ? { uid: user.uid, email: user.email } : null)
+      store.setUser(user
+        ? {
+            uid: user.uid,
+            email: user.email,
+            emailVerified: user.emailVerified,
+            providerId: user.providerData[0]?.providerId ?? null,
+          }
+        : null)
       settle()
     })
   })
