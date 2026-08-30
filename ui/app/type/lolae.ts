@@ -124,16 +124,6 @@ export interface ResolveMappingResponse {
   status: RunStatus
 }
 
-export interface Integration {
-  key: string
-  name: string
-  connected: boolean
-}
-
-export interface IntegrationStatus {
-  integrations: Integration[]
-}
-
 export interface MeetConnectionStatus {
   connected: boolean
   email: string | null
@@ -142,4 +132,29 @@ export interface MeetConnectionStatus {
 
 export interface MeetConnectResponse {
   authorizeUrl: string
+}
+
+export interface JiraStatus {
+  connected: boolean
+  baseUrl: string | null
+  email: string | null
+  projectKey: string | null
+}
+
+export interface JiraConnectionRequest {
+  baseUrl: string
+  email: string
+  apiToken: string
+  projectKey: string
+  defaultIssueType?: string
+}
+
+export interface SlackStatus {
+  connected: boolean
+  defaultChannel: string | null
+}
+
+export interface SlackConnectionRequest {
+  botToken: string
+  defaultChannel: string
 }

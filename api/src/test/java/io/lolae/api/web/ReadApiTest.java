@@ -69,7 +69,7 @@ class ReadApiTest {
     @Test
     void prospectAndRunReadEndpoints() throws Exception {
         canned.enqueue(analysis());
-        UUID runId = runService.createPending(RunSource.UPLOAD, UUID.randomUUID().toString(),
+        UUID runId = runService.createPending(RunSource.UPLOAD, null, UUID.randomUUID().toString(),
                 "gs://b/1.txt", null).getId();
         runService.execute(runId);
         UUID prospectId = runService.getWithActions(runId).getProspectId();

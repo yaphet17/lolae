@@ -1,6 +1,18 @@
 name: CI
 
-on: [push]
+on:
+  push:
+  # Manual override: deploy a single service (or both) on demand from the Actions tab.
+  workflow_dispatch:
+    inputs:
+      deploy_target:
+        description: "Which service(s) to deploy"
+        type: choice
+        default: all
+        options:
+          - all
+          - api
+          - ui
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -72,16 +84,66 @@ jobs:
 
   deploy:
     name: Deploy (Cloud Build)
-    # One Cloud Build trigger builds + deploys both images, so gate on api tests AND ui checks.
+    # The Cloud Build trigger can deploy either service, so gate on api tests AND ui checks regardless
+    # of which one we roll out — both must stay green for a release.
     needs: [build, ui]
-    # Deploy only after tests pass, and only on a push to main (production).
-    # PRs and pushes to dev run `build` alone; this job is skipped.
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    # Deploy only after tests pass, and only on main (production): a push to main, or a manual dispatch.
+    # PRs and pushes to dev run `build`/`ui` alone; this job is skipped.
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write # mint the OIDC token that WIF exchanges for GCP creds
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history so the push range can be diffed for the deploy target
+
+      # Decide which service(s) to roll out. A manual dispatch takes its target from the input; a push
+      # infers it from the changed paths — `api/` → api, `ui/` → ui, both or anything shared (infra,
+      # cloudbuild.yaml, workflows, docs) → all. The default stays safe: unclear cases deploy everything.
+      - name: Determine deploy target
+        id: target
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            target="${{ inputs.deploy_target }}"
+            echo "Manual dispatch → target=${target}"
+          else
+            before="${{ github.event.before }}"
+            after="${{ github.sha }}"
+            if [ -z "${before}" ] || [ "${before}" = "0000000000000000000000000000000000000000" ]; then
+              target="all"
+              echo "No before-SHA (new branch/force push) → target=all"
+            else
+              # Tolerate an unreachable before-SHA (force-push / history rewrite): git would exit 128
+              # and abort the step under `set -e`, so swallow the failure — an empty result falls
+              # through to target=all below.
+              changed="$(git diff --name-only "${before}" "${after}" 2>/dev/null || true)"
+              echo "Changed files:"; echo "${changed}"
+              api_changed=false; ui_changed=false; other_changed=false
+              while IFS= read -r f; do
+                [ -z "${f}" ] && continue
+                case "${f}" in
+                  api/*) api_changed=true ;;
+                  ui/*)  ui_changed=true ;;
+                  *)     other_changed=true ;;
+                esac
+              done <<< "${changed}"
+              if [ "${other_changed}" = true ] || { [ "${api_changed}" = true ] && [ "${ui_changed}" = true ]; }; then
+                target="all"
+              elif [ "${ui_changed}" = true ]; then
+                target="ui"
+              elif [ "${api_changed}" = true ]; then
+                target="api"
+              else
+                target="all" # no api/ or ui/ paths matched, or the range was undiffable → deploy both
+              fi
+            fi
+          fi
+          echo "Resolved deploy target: ${target}"
+          echo "target=${target}" >> "$GITHUB_OUTPUT"
+
       # Keyless auth: exchange the GitHub OIDC token for short-lived GCP creds by
       # impersonating the lolae-gha-deployer SA. No service-account key is stored.
       # The provider resource name and SA email come from `terraform output` —
@@ -99,12 +161,15 @@ jobs:
       # Run the (now manual) lolae-deploy-main trigger for exactly this commit and
       # wait for it to finish, so a failed build/deploy fails the pipeline.
       - name: Trigger Cloud Build deploy and wait
+        env:
+          DEPLOY_TARGET: ${{ steps.target.outputs.target }}
         run: |
           set -euo pipefail
-          echo "Running lolae-deploy-main for ${GITHUB_SHA}"
+          echo "Running lolae-deploy-main for ${GITHUB_SHA} (target=${DEPLOY_TARGET})"
           build_id="$(gcloud builds triggers run lolae-deploy-main \
             --region=us-central1 \
             --sha="${GITHUB_SHA}" \
+            --substitutions="_DEPLOY_TARGET=${DEPLOY_TARGET}" \
             --format='value(metadata.build.id)')"
           echo "Cloud Build id: ${build_id}"
           echo "Logs: https://console.cloud.google.com/cloud-build/builds;region=us-central1/${build_id}?project=lolae-506710"

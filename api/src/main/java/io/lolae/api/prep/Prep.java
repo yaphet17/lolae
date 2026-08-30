@@ -9,6 +9,7 @@ import io.lolae.api.messaging.TeamMessage.Header;
 import io.lolae.api.messaging.TeamMessage.Section;
 import io.lolae.api.messaging.TeamMessenger;
 import io.lolae.api.messaging.TeamMessenger.MessageRef;
+import io.lolae.api.messaging.TeamMessengers;
 import io.lolae.api.prospect.Commitment;
 import io.lolae.api.prospect.FeatureInterest;
 import io.lolae.api.prospect.Objection;
@@ -30,11 +31,11 @@ import static io.lolae.api.messaging.Markdown.orDash;
 @Component
 public class Prep extends Agent<PrepInput, MessageRef> {
 
-    private final TeamMessenger messenger;
+    private final TeamMessengers messengers;
     private final PrepProperties properties;
 
-    public Prep(TeamMessenger messenger, PrepProperties properties) {
-        this.messenger = messenger;
+    public Prep(TeamMessengers messengers, PrepProperties properties) {
+        this.messengers = messengers;
         this.properties = properties;
     }
 
@@ -45,7 +46,8 @@ public class Prep extends Agent<PrepInput, MessageRef> {
 
     @Override
     protected MessageRef run(PrepInput input) {
-        return messenger.post(properties.channel(), compose(input));
+        // Multi-tenant: post to the prospect owner's connected Slack (or the log adapter when unconnected).
+        return messengers.forTenant(input.prospect().getTenantId()).post(properties.channel(), compose(input));
     }
 
     private TeamMessage compose(PrepInput input) {

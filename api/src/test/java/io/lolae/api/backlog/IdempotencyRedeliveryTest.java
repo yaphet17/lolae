@@ -71,7 +71,7 @@ class IdempotencyRedeliveryTest {
     void reprocessingARunAddsNoNewTicketsOrPosts() {
         canned.enqueue(featureCall());
         canned.enqueue(featureCall()); // second execution re-analyzes; the ledger guards the side effects
-        UUID runId = runService.createPending(RunSource.WEBHOOK, hash(), "gs://b/idem.txt", null).getId();
+        UUID runId = runService.createPending(RunSource.WEBHOOK, null, hash(), "gs://b/idem.txt", null).getId();
 
         runService.execute(runId);
         assertThat(count(runId, ActionType.JIRA_CREATE)).isEqualTo(1);

@@ -167,6 +167,13 @@ variable "meet_token_key" {
   sensitive   = true
 }
 
+variable "token_encryption_key" {
+  description = "Base64 32-byte AES key encrypting the Slack/Jira credentials tenants connect (Phase 8, multi-tenant). Setting it activates the tenant-resolving Jira/Slack adapters. Out-of-band, Secret Manager."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
 variable "meet_redirect_uri" {
   description = "OAuth redirect URI, e.g. https://<api-host>/v1/integrations/meet/callback."
   type        = string

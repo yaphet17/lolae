@@ -93,8 +93,14 @@ terraform output gha_deployer_sa                  # → repo variable GCP_DEPLOY
 - **Ship a new image:** push to `main`. GitHub Actions CI ([`../.github/workflows/ci.yml`](../.github/workflows/ci.yml))
   runs `./gradlew build` and, only if tests pass, invokes the `lolae-deploy-main` trigger, which runs
   [`cloudbuild.yaml`](../cloudbuild.yaml): build → push → `gcloud run services update --image`. No local
-  step. (To deploy a specific commit by hand: `gcloud builds triggers run lolae-deploy-main
-  --sha=<commit> --region=us-central1`.)
+  step.
+- **Deploy the api and ui independently.** CI picks a target from the changed paths — a push that only
+  touches `api/` rolls out just the api, one that only touches `ui/` rolls out just the ui, and a shared
+  change (infra, `cloudbuild.yaml`, workflows, docs) deploys both. To force a single service, run the
+  workflow manually: **Actions → CI → Run workflow** (on `main`) and pick `deploy_target` = `api` or
+  `ui`. Under the hood this is the `_DEPLOY_TARGET` substitution (`all` | `api` | `ui`) on the build.
+  (To deploy a specific commit by hand: `gcloud builds triggers run lolae-deploy-main --sha=<commit>
+  --region=us-central1 --substitutions=_DEPLOY_TARGET=api` — drop the last flag for both.)
 - **Change infra** (env, secrets, tiers, IAM): edit `.tf` and re-run the full apply from step 2 (keep
   the same `-var`s). The running image is preserved (ignored).
 

@@ -4,8 +4,9 @@ import { RunService } from '~/services/run-service'
 import { UploadService } from '~/services/upload-service'
 import { PrepService } from '~/services/prep-service'
 import { MappingService } from '~/services/mapping-service'
-import { SettingsService } from '~/services/settings-service'
 import { MeetService } from '~/services/meet-service'
+import { JiraService } from '~/services/jira-service'
+import { SlackService } from '~/services/slack-service'
 
 // Wires the API services onto the shared Axios instance and provides them as $...Service helpers.
 // Components consume these rather than calling Axios directly.
@@ -23,8 +24,9 @@ export default defineNuxtPlugin({
         uploadService: new UploadService(api),
         prepService: new PrepService(api),
         mappingService: new MappingService(api),
-        settingsService: new SettingsService(api),
         meetService: new MeetService(api),
+        jiraService: new JiraService(api),
+        slackService: new SlackService(api),
       },
     }
   },

@@ -3,7 +3,6 @@ package io.lolae.api.backlog;
 import io.lolae.api.common.config.DryRunProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -12,10 +11,10 @@ import java.util.UUID;
 /**
  * Default {@code TicketTracker}: records the intended action instead of calling Jira (DC-3, FR-5.3).
  * It knows no candidates, so the Backlog agent's dedup runs entirely off the local embedding index.
- * Reports {@link #simulated()} from the DRY_RUN flag so runs against it are marked simulated.
+ * Reports {@link #simulated()} from the DRY_RUN flag so runs against it are marked simulated. Always
+ * present — {@link TicketTrackers} resolves to it for any tenant that has not connected Jira.
  */
 @Component
-@ConditionalOnProperty(prefix = "lolae.tickets", name = "provider", havingValue = "log", matchIfMissing = true)
 public class LogTicketTracker implements TicketTracker {
 
     private static final Logger log = LoggerFactory.getLogger(LogTicketTracker.class);

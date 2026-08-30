@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PrepBriefTest {
 
     private final CapturingMessenger messenger = new CapturingMessenger();
-    private final Prep prep = new Prep(messenger, new PrepProperties("#prep", 3, "prep.tick", "prep.tick.sub"));
+    private final Prep prep = new Prep(tenant -> messenger, new PrepProperties("#prep", 3, "prep.tick", "prep.tick.sub"));
 
     @Test
     void composesPrepBriefWithLedgerObjectionsAndTalkingPoints() {

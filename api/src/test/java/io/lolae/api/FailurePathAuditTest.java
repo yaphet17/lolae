@@ -9,10 +9,12 @@ import io.lolae.api.analysis.DealHealth;
 import io.lolae.api.backlog.TicketIndexStore;
 import io.lolae.api.backlog.TicketTracker;
 import io.lolae.api.backlog.TicketTracker.TicketRef;
+import io.lolae.api.backlog.TicketTrackers;
 import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessage.Section;
 import io.lolae.api.messaging.TeamMessenger;
 import io.lolae.api.messaging.TeamMessenger.MessageRef;
+import io.lolae.api.messaging.TeamMessengers;
 import io.lolae.api.run.Action;
 import io.lolae.api.run.ActionRepository;
 import io.lolae.api.run.ActionStatus;
@@ -65,11 +67,15 @@ class FailurePathAuditTest {
     @Autowired
     private TicketIndexStore index;
 
+    // The pipeline resolves its ports per tenant; mock the resolvers to hand back one controllable adapter.
     @MockitoBean
-    private TicketTracker tickets;
+    private TicketTrackers trackers;
 
     @MockitoBean
-    private TeamMessenger messenger;
+    private TeamMessengers messengers;
+
+    private final TicketTracker tickets = Mockito.mock(TicketTracker.class);
+    private final TeamMessenger messenger = Mockito.mock(TeamMessenger.class);
 
     @BeforeEach
     void setUp() {
@@ -77,6 +83,8 @@ class FailurePathAuditTest {
         index.deleteAll(); // shared container — isolate from other tests' indexed tickets
         Mockito.when(storage.readAllBytes(any(BlobId.class)))
                 .thenReturn("transcript".getBytes(StandardCharsets.UTF_8));
+        Mockito.when(trackers.forTenant(any())).thenReturn(tickets);
+        Mockito.when(messengers.forTenant(any())).thenReturn(messenger);
         // Healthy defaults for the ports; each test overrides the one it takes down.
         Mockito.when(tickets.simulated()).thenReturn(false);
         Mockito.when(tickets.search(any())).thenReturn(List.of());
@@ -129,7 +137,7 @@ class FailurePathAuditTest {
     }
 
     private UUID execute() {
-        UUID runId = runService.createPending(RunSource.WEBHOOK, hash(), "gs://b/audit.txt", null).getId();
+        UUID runId = runService.createPending(RunSource.WEBHOOK, null, hash(), "gs://b/audit.txt", null).getId();
         runService.execute(runId);
         return runId;
     }
