@@ -21,5 +21,7 @@ lolae:
   ingestion:
     webhook-token: test-token
     bucket: test-bucket
+  meet:
+    token-encryption-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
   pubsub:
     auto-provision: false

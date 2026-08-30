@@ -13,6 +13,14 @@ resource "google_pubsub_topic" "prep_tick" {
   depends_on = [google_project_service.services]
 }
 
+# Google Workspace Events delivers Meet transcript.fileGenerated events here (FR-1.1). The Cloud Run
+# service streams the pull subscription and converges each event onto the run pipeline (Phase 6).
+resource "google_pubsub_topic" "meet_events" {
+  count      = var.provision_compute ? 1 : 0
+  name       = "meet.events"
+  depends_on = [google_project_service.services]
+}
+
 resource "google_pubsub_subscription" "transcripts_received_sub" {
   count = var.provision_compute ? 1 : 0
   name  = "transcripts.received.sub"
@@ -33,6 +41,20 @@ resource "google_pubsub_subscription" "prep_tick_sub" {
   count = var.provision_compute ? 1 : 0
   name  = "prep.tick.sub"
   topic = google_pubsub_topic.prep_tick[0].id
+
+  ack_deadline_seconds       = 60
+  message_retention_duration = "604800s" # 7 days
+
+  retry_policy {
+    minimum_backoff = "10s"
+    maximum_backoff = "600s"
+  }
+}
+
+resource "google_pubsub_subscription" "meet_events_sub" {
+  count = var.provision_compute ? 1 : 0
+  name  = "meet.events.sub"
+  topic = google_pubsub_topic.meet_events[0].id
 
   ack_deadline_seconds       = 60
   message_retention_duration = "604800s" # 7 days

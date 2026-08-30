@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -45,6 +46,77 @@ public class ProspectService {
     @Transactional(readOnly = true)
     public Optional<Prospect> find(UUID id) {
         return prospects.findById(id);
+    }
+
+    /**
+     * Resolves the tenant's prospect that owns any of the given attendee email domains (FR-1.7). Returns
+     * empty when none match — the Meet run is then held in pending-mapping rather than guessed (US-3).
+     * Scoped to {@code tenantId} so a call from one customer never resolves onto another's prospect.
+     */
+    @Transactional(readOnly = true)
+    public Optional<Prospect> resolveByDomain(String tenantId, Collection<String> domains) {
+        for (String domain : normalizedDomains(domains)) {
+            Optional<Prospect> match = prospects.findByTenantIdAndDomain(tenantId, domain);
+            if (match.isPresent()) {
+                return match;
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Records email domains against a prospect so future calls from the same domain resolve automatically
+     * (US-2). Called when a pending-mapping is resolved; existing domains are kept (merge, never replace).
+     */
+    @Transactional
+    public void addDomains(UUID prospectId, Collection<String> domains) {
+        Prospect prospect = prospects.findById(prospectId).orElseThrow(
+                () -> new IllegalStateException("Prospect not found: " + prospectId));
+        List<String> merged = new ArrayList<>(prospect.getDomains());
+        Set<String> known = new LinkedHashSet<>(merged);
+        for (String domain : normalizedDomains(domains)) {
+            if (known.add(domain)) {
+                merged.add(domain);
+            }
+        }
+        prospect.setDomains(merged);
+        prospects.save(prospect);
+    }
+
+    /**
+     * Creates a tenant-scoped prospect for a resolved pending-mapping, seeding the attendee domains that
+     * will match it. The tenant is the connection owner, so future calls from that domain resolve within
+     * the same customer only.
+     */
+    @Transactional
+    public Prospect createForMapping(String tenantId, String name, Collection<String> domains) {
+        return prospects.save(new Prospect()
+                .setTenantId(tenantId)
+                .setName(name.trim())
+                .setSlug(uniqueSlug(name))
+                .setDomains(new ArrayList<>(normalizedDomains(domains))));
+    }
+
+    private Set<String> normalizedDomains(Collection<String> domains) {
+        Set<String> set = new LinkedHashSet<>();
+        if (domains != null) {
+            for (String domain : domains) {
+                if (domain != null && !domain.isBlank()) {
+                    set.add(domain.trim().toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+        return set;
+    }
+
+    private String uniqueSlug(String name) {
+        String base = slugify(name);
+        String slug = base;
+        int suffix = 2;
+        while (prospects.findBySlug(slug).isPresent()) {
+            slug = base + "-" + suffix++;
+        }
+        return slug;
     }
 
     /** Prospect list / autocomplete (FR-7): all prospects by name, or those whose name matches {@code q}. */
@@ -128,14 +200,34 @@ public class ProspectService {
 
     @Transactional
     public MemoryResult applyCall(CallAnalysis analysis, UUID runId, Instant occurredAt) {
-        String name = analysis.prospectName();
-        if (name == null || name.isBlank()) {
-            throw new IllegalStateException("Analysis has no prospect name — cannot resolve a prospect");
+        return applyCall(analysis, runId, occurredAt, null);
+    }
+
+    /**
+     * Applies one analyzed call to the prospect's memory. When {@code boundProspectId} is set the call is
+     * merged into that already-resolved prospect (a Meet call matched by domain, or a resolved
+     * pending-mapping, FR-1.7) rather than resolving one from the analysis name — the domain resolution is
+     * trusted over what the transcript happens to say. Otherwise the prospect is resolved by name; a blank
+     * name fails so the orchestrator records the Memory step skipped rather than guessing (US-3).
+     */
+    @Transactional
+    public MemoryResult applyCall(CallAnalysis analysis, UUID runId, Instant occurredAt, UUID boundProspectId) {
+        Prospect prospect;
+        boolean firstRun;
+        if (boundProspectId != null) {
+            prospect = prospects.findById(boundProspectId).orElseThrow(
+                    () -> new IllegalStateException("Bound prospect not found: " + boundProspectId));
+            firstRun = prospect.getStage() == null;
+        } else {
+            String name = analysis.prospectName();
+            if (name == null || name.isBlank()) {
+                throw new IllegalStateException("Analysis has no prospect name — cannot resolve a prospect");
+            }
+            String slug = slugify(name);
+            Optional<Prospect> existing = prospects.findBySlug(slug);
+            firstRun = existing.isEmpty();
+            prospect = existing.orElseGet(() -> prospects.save(new Prospect().setName(name).setSlug(slug)));
         }
-        String slug = slugify(name);
-        Optional<Prospect> existing = prospects.findBySlug(slug);
-        boolean firstRun = existing.isEmpty();
-        Prospect prospect = existing.orElseGet(() -> prospects.save(new Prospect().setName(name).setSlug(slug)));
 
         List<Objection> priorOpen = firstRun
                 ? List.of()

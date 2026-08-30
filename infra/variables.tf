@@ -144,6 +144,47 @@ variable "slack_channel" {
   default     = "#lolae-briefings"
 }
 
+# Google Meet SaaS (per-user OAuth, Phase 6). The client id/redirect are non-secret config; the client
+# secret and the refresh-token encryption key go to Secret Manager. Meet turns on only when all four are
+# supplied — otherwise the service keeps provider=noop and stays deployable.
+variable "google_client_id" {
+  description = "OAuth 2.0 Web client id for the Meet connection consent flow."
+  type        = string
+  default     = ""
+}
+
+variable "google_client_secret" {
+  description = "OAuth 2.0 client secret. Supplied out-of-band, stored in Secret Manager, never committed."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "meet_token_key" {
+  description = "Base64 32-byte AES key encrypting stored Meet refresh tokens. Out-of-band, Secret Manager."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "meet_redirect_uri" {
+  description = "OAuth redirect URI, e.g. https://<api-host>/v1/integrations/meet/callback."
+  type        = string
+  default     = ""
+}
+
+variable "meet_target_resource" {
+  description = "Workspace Events target resource for a user's Meet transcripts (confirm format in docs)."
+  type        = string
+  default     = ""
+}
+
+variable "meet_events_publisher_sa" {
+  description = "Google-managed Workspace Events service account granted publish on the meet.events topic."
+  type        = string
+  default     = ""
+}
+
 variable "github_pat" {
   description = <<-EOT
     GitHub personal access token (classic, `repo` scope) for the Cloud Build 2nd-gen connection.

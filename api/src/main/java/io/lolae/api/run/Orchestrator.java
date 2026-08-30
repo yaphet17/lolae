@@ -114,8 +114,10 @@ public class Orchestrator {
             return null;
         }
         try {
+            // A Meet run (or a resolved pending-mapping) carries the prospect resolved by attendee domain;
+            // bind the call to it rather than re-deriving one from the transcript name (FR-1.7).
             MemoryResult result = memoryAgent.invoke(
-                    new MemoryInput(analysis, run.getId(), run.getOccurredAtOrCreated()));
+                    new MemoryInput(analysis, run.getId(), run.getOccurredAtOrCreated(), run.getProspectId()));
             run.setProspectId(result.prospectId());
             run.setDeltas(toJsonMap(result.deltas()));
             ledger.record(run, PipelineAgent.MEMORY, ActionType.PROFILE_WRITE, ActionStatus.SUCCEEDED,

@@ -12,8 +12,12 @@ public interface RunRepository extends JpaRepository<Run, UUID> {
 
     Optional<Run> findByTranscriptHash(String transcriptHash);
 
+    Optional<Run> findByMeetConferenceId(String meetConferenceId);
+
     @EntityGraph(attributePaths = "actions")
     Optional<Run> findWithActionsById(UUID id);
+
+    List<Run> findByStatusAndTenantIdOrderByCreatedAtAsc(RunStatus status, String tenantId);
 
     List<Run> findByOrderByCreatedAtDesc(Limit limit);
 

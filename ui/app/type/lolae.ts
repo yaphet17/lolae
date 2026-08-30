@@ -103,3 +103,43 @@ export interface PrepSummary {
   briefs: number
   signals: number
 }
+
+export interface PendingMapping {
+  runId: string
+  conferenceId: string | null
+  occurredAt: string | null
+  createdAt: string
+  attendeeDomains: string[]
+  attendeeEmails: string[]
+}
+
+export interface ResolveMappingRequest {
+  prospectId?: string
+  newProspectName?: string
+}
+
+export interface ResolveMappingResponse {
+  runId: string
+  prospectId: string
+  status: RunStatus
+}
+
+export interface Integration {
+  key: string
+  name: string
+  connected: boolean
+}
+
+export interface IntegrationStatus {
+  integrations: Integration[]
+}
+
+export interface MeetConnectionStatus {
+  connected: boolean
+  email: string | null
+  status: 'ACTIVE' | 'DEGRADED' | 'REVOKED' | null
+}
+
+export interface MeetConnectResponse {
+  authorizeUrl: string
+}

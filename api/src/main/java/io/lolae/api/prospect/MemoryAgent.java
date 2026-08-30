@@ -25,6 +25,6 @@ public class MemoryAgent extends Agent<MemoryInput, MemoryResult> {
 
     @Override
     protected MemoryResult run(MemoryInput input) {
-        return prospects.applyCall(input.analysis(), input.runId(), input.occurredAt());
+        return prospects.applyCall(input.analysis(), input.runId(), input.occurredAt(), input.boundProspectId());
     }
 }

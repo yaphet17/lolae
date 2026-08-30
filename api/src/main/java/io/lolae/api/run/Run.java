@@ -36,6 +36,9 @@ public class Run {
     @Column(name = "prospect_id")
     private UUID prospectId;
 
+    @Column(name = "tenant_id", updatable = false)
+    private String tenantId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private RunStatus status;
@@ -52,6 +55,13 @@ public class Run {
 
     @Column(name = "occurred_at")
     private Instant occurredAt;
+
+    @Column(name = "meet_conference_id", updatable = false)
+    private String meetConferenceId;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "pending_context")
+    private JsonMap pendingContext;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "call_analysis")
@@ -83,6 +93,15 @@ public class Run {
 
     public Run setProspectId(UUID prospectId) {
         this.prospectId = prospectId;
+        return this;
+    }
+
+    public String getTenantId() {
+        return tenantId;
+    }
+
+    public Run setTenantId(String tenantId) {
+        this.tenantId = tenantId;
         return this;
     }
 
@@ -128,6 +147,24 @@ public class Run {
 
     public Run setOccurredAt(Instant occurredAt) {
         this.occurredAt = occurredAt;
+        return this;
+    }
+
+    public String getMeetConferenceId() {
+        return meetConferenceId;
+    }
+
+    public Run setMeetConferenceId(String meetConferenceId) {
+        this.meetConferenceId = meetConferenceId;
+        return this;
+    }
+
+    public JsonMap getPendingContext() {
+        return pendingContext;
+    }
+
+    public Run setPendingContext(JsonMap pendingContext) {
+        this.pendingContext = pendingContext;
         return this;
     }
 

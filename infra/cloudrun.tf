@@ -3,6 +3,7 @@
 locals {
   enable_jira  = var.provision_compute && var.jira_token != "" && var.jira_base_url != "" && var.jira_email != "" && var.jira_project_key != ""
   enable_slack = var.provision_compute && var.slack_token != ""
+  enable_meet  = var.provision_compute && var.google_client_id != "" && var.google_client_secret != "" && var.meet_token_key != "" && var.meet_redirect_uri != ""
 }
 
 # Single Cloud Run service — serves HTTP and streams the Pub/Sub subscription (D2). The webhook is
@@ -90,7 +91,52 @@ resource "google_cloud_run_v2_service" "api" {
       }
       env {
         name  = "LOLAE_MEET_PROVIDER"
-        value = "noop"
+        value = local.enable_meet ? "meet" : "noop"
+      }
+      # Non-secret Meet config (read by the OAuth/adapters only when provider=meet).
+      env {
+        name  = "LOLAE_MEET_OAUTH_CLIENT_ID"
+        value = var.google_client_id
+      }
+      env {
+        name  = "LOLAE_MEET_REDIRECT_URI"
+        value = var.meet_redirect_uri
+      }
+      env {
+        name  = "LOLAE_MEET_TARGET_RESOURCE"
+        value = var.meet_target_resource
+      }
+      env {
+        name  = "LOLAE_MEET_NOTIFICATION_TOPIC"
+        value = var.provision_compute ? google_pubsub_topic.meet_events[0].id : ""
+      }
+      env {
+        name  = "LOLAE_MEET_EVENTS_SUBSCRIPTION"
+        value = "meet.events.sub"
+      }
+      dynamic "env" {
+        for_each = local.enable_meet ? [1] : []
+        content {
+          name = "LOLAE_MEET_OAUTH_CLIENT_SECRET"
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.meet_oauth_client_secret[0].secret_id
+              version = "latest"
+            }
+          }
+        }
+      }
+      dynamic "env" {
+        for_each = local.enable_meet ? [1] : []
+        content {
+          name = "LOLAE_MEET_TOKEN_KEY"
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.meet_token_key[0].secret_id
+              version = "latest"
+            }
+          }
+        }
       }
       # Non-secret Jira/Slack config (read by the adapters only when their provider is active).
       env {
@@ -176,6 +222,8 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_version.webhook_token,
     google_secret_manager_secret_version.jira_token,
     google_secret_manager_secret_version.slack_token,
+    google_secret_manager_secret_version.meet_oauth_client_secret,
+    google_secret_manager_secret_version.meet_token_key,
   ]
 
   # CI (gcloud run services update --image) owns the running image; Terraform sets it only on first

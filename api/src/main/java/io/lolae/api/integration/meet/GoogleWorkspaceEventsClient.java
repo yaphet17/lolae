@@ -1,0 +1,85 @@
+package io.lolae.api.integration.meet;
+
+import io.lolae.api.common.exception.LolaeException;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import tools.jackson.databind.JsonNode;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Google Workspace Events adapter for the {@link WorkspaceEventsClient} port (FR-1.1/1.2). Creates, renews,
+ * and deletes a user's Meet transcript subscription over {@link RestClient}, authenticated with that user's
+ * access token. Active only when {@code lolae.meet.provider=meet}.
+ *
+ * <p>Live boundary (blocked on OAuth/Workspace verification): the subscription target-resource format for
+ * "this user's meetings" and the create payload are confirmed against the Workspace Events + Meet events
+ * docs at go-live; the shape here follows those docs but is unverified against a live tenant.
+ */
+@Component
+@ConditionalOnProperty(prefix = "lolae.meet", name = "provider", havingValue = "meet")
+public class GoogleWorkspaceEventsClient implements WorkspaceEventsClient {
+
+    private static final String BASE_URL = "https://workspaceevents.googleapis.com/v1";
+    private static final String EVENT_TYPE = "google.workspace.meet.transcript.v2.fileGenerated";
+
+    private final RestClient client;
+
+    public GoogleWorkspaceEventsClient() {
+        this.client = RestClient.builder()
+                .baseUrl(BASE_URL)
+                .defaultHeader("Accept", MediaType.APPLICATION_JSON_VALUE)
+                .build();
+    }
+
+    @Override
+    public Subscription create(String accessToken, String targetResource, String topic,
+                               Duration ttl, Instant now) {
+        JsonNode response = client.post()
+                .uri("/subscriptions")
+                .header("Authorization", "Bearer " + accessToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of(
+                        "targetResource", targetResource,
+                        "eventTypes", List.of(EVENT_TYPE),
+                        "notificationEndpoint", Map.of("pubsubTopic", topic),
+                        "payloadOptions", Map.of("includeResource", true),
+                        "ttl", ttl.toSeconds() + "s"))
+                .retrieve()
+                .body(JsonNode.class);
+        if (response == null) {
+            throw new LolaeException("Workspace Events create returned empty body");
+        }
+        String name = response.path("name").asString(null);
+        if (name == null) {
+            throw new LolaeException("Workspace Events create returned no subscription name");
+        }
+        return new Subscription(name, now.plus(ttl));
+    }
+
+    @Override
+    public Instant renew(String accessToken, String subscriptionName, Duration ttl, Instant now) {
+        client.patch()
+                .uri("/{name}?updateMask=ttl", subscriptionName)
+                .header("Authorization", "Bearer " + accessToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("ttl", ttl.toSeconds() + "s"))
+                .retrieve()
+                .toBodilessEntity();
+        return now.plus(ttl);
+    }
+
+    @Override
+    public void delete(String accessToken, String subscriptionName) {
+        client.delete()
+                .uri("/{name}", subscriptionName)
+                .header("Authorization", "Bearer " + accessToken)
+                .retrieve()
+                .toBodilessEntity();
+    }
+}

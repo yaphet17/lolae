@@ -69,3 +69,39 @@ resource "google_secret_manager_secret_version" "slack_token" {
   secret      = google_secret_manager_secret.slack_token[0].id
   secret_data = var.slack_token
 }
+
+# Google Meet OAuth (Phase 6, SaaS): the client secret and the refresh-token encryption key. Containers
+# always exist in production; versions are written only when supplied, so Meet turns on without a code change.
+resource "google_secret_manager_secret" "meet_oauth_client_secret" {
+  count     = var.provision_compute ? 1 : 0
+  secret_id = "lolae-meet-oauth-client-secret"
+
+  replication {
+    auto {}
+  }
+
+  depends_on = [google_project_service.services]
+}
+
+resource "google_secret_manager_secret_version" "meet_oauth_client_secret" {
+  count       = var.provision_compute && var.google_client_secret != "" ? 1 : 0
+  secret      = google_secret_manager_secret.meet_oauth_client_secret[0].id
+  secret_data = var.google_client_secret
+}
+
+resource "google_secret_manager_secret" "meet_token_key" {
+  count     = var.provision_compute ? 1 : 0
+  secret_id = "lolae-meet-token-key"
+
+  replication {
+    auto {}
+  }
+
+  depends_on = [google_project_service.services]
+}
+
+resource "google_secret_manager_secret_version" "meet_token_key" {
+  count       = var.provision_compute && var.meet_token_key != "" ? 1 : 0
+  secret      = google_secret_manager_secret.meet_token_key[0].id
+  secret_data = var.meet_token_key
+}

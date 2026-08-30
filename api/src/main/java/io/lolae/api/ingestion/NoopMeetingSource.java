@@ -11,7 +11,7 @@ import java.util.Optional;
 public class NoopMeetingSource implements MeetingSource {
 
     @Override
-    public Optional<FetchedTranscript> fetch(String eventRef) {
+    public Optional<FetchedTranscript> fetch(String subscriptionName, String eventRef) {
         return Optional.empty();
     }
 }

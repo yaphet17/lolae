@@ -29,6 +29,9 @@ public class Prospect {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
+    @Column(name = "tenant_id")
+    private String tenantId;
+
     @Column(nullable = false)
     private String name;
 
@@ -55,6 +58,10 @@ public class Prospect {
     @Column(name = "topics", nullable = false)
     private List<String> topics = new ArrayList<>();
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "domains", nullable = false)
+    private List<String> domains = new ArrayList<>();
+
     @Column(name = "stage")
     private String stage;
 
@@ -71,6 +78,15 @@ public class Prospect {
 
     public UUID getId() {
         return id;
+    }
+
+    public String getTenantId() {
+        return tenantId;
+    }
+
+    public Prospect setTenantId(String tenantId) {
+        this.tenantId = tenantId;
+        return this;
     }
 
     public String getName() {
@@ -133,6 +149,15 @@ public class Prospect {
 
     public Prospect setTopics(List<String> topics) {
         this.topics = topics;
+        return this;
+    }
+
+    public List<String> getDomains() {
+        return domains;
+    }
+
+    public Prospect setDomains(List<String> domains) {
+        this.domains = domains;
         return this;
     }
 
