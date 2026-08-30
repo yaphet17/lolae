@@ -116,7 +116,10 @@ jobs:
               target="all"
               echo "No before-SHA (new branch/force push) → target=all"
             else
-              changed="$(git diff --name-only "${before}" "${after}")"
+              # Tolerate an unreachable before-SHA (force-push / history rewrite): git would exit 128
+              # and abort the step under `set -e`, so swallow the failure — an empty result falls
+              # through to target=all below.
+              changed="$(git diff --name-only "${before}" "${after}" 2>/dev/null || true)"
               echo "Changed files:"; echo "${changed}"
               api_changed=false; ui_changed=false; other_changed=false
               while IFS= read -r f; do
@@ -134,7 +137,7 @@ jobs:
               elif [ "${api_changed}" = true ]; then
                 target="api"
               else
-                target="all" # empty diff (e.g. merge commit) → deploy everything
+                target="all" # no api/ or ui/ paths matched, or the range was undiffable → deploy both
               fi
             fi
           fi
