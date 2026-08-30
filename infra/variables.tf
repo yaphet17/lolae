@@ -191,6 +191,12 @@ variable "meet_events_publisher_sa" {
   default     = ""
 }
 
+variable "cors_allowed_origins" {
+  description = "Comma-separated browser origins allowed to call the API (NFR-5). '*' allows any origin; production pins the UI origin."
+  type        = string
+  default     = "*"
+}
+
 variable "github_pat" {
   description = <<-EOT
     GitHub personal access token (classic, `repo` scope) for the Cloud Build 2nd-gen connection.

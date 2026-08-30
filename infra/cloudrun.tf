@@ -58,6 +58,10 @@ resource "google_cloud_run_v2_service" "api" {
         value = "true"
       }
       env {
+        name  = "LOLAE_CORS_ALLOWED_ORIGINS"
+        value = var.cors_allowed_origins
+      }
+      env {
         name  = "LOLAE_TRANSCRIPT_BUCKET"
         value = google_storage_bucket.transcripts.name
       }

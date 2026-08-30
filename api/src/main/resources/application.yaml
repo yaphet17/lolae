@@ -35,6 +35,10 @@ lolae:
   # User auth (D8) — verified Identity Platform ID token required on user-facing endpoints.
   auth:
     enabled: ${LOLAE_AUTH_ENABLED:true}
+  # Allowed browser origins (NFR-5). Default "*" for local demo; production pins the UI origin so
+  # credentialed cross-origin requests are not accepted from arbitrary sites.
+  cors:
+    allowed-origins: ${LOLAE_CORS_ALLOWED_ORIGINS:*}
   # DRY_RUN (FR-5.3, DC-3): with the default log providers this alone makes A4/A5 record simulated
   # ledger actions and perform no external calls. Going live means setting the providers below.
   dry-run: ${DRY_RUN:false}
