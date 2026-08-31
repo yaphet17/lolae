@@ -14,6 +14,7 @@ import io.lolae.api.crm.domain.MatchedBy;
 import io.lolae.api.prospect.domain.Contact;
 import io.lolae.api.prospect.domain.Deltas;
 import io.lolae.api.prospect.domain.Prospect;
+import io.lolae.api.run.domain.ProvidedContact;
 import io.lolae.api.run.domain.Run;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -94,7 +95,7 @@ public class CrmSyncService {
             return Optional.empty();
         }
 
-        Optional<CrmObject> contact = narrowToContact(provider, company, prospect);
+        Optional<CrmObject> contact = narrowToContact(provider, company, prospect, run);
         if (contact.isPresent()) {
             return Optional.of(new CrmTarget(contact.get(), how, contact.get().property("email")));
         }
@@ -246,9 +247,16 @@ public class CrmSyncService {
         return null;
     }
 
-    private Optional<CrmObject> narrowToContact(CrmProvider provider, CrmObject company, Prospect prospect) {
+    private Optional<CrmObject> narrowToContact(CrmProvider provider, CrmObject company, Prospect prospect, Run run) {
         Set<String> prospectNames = new LinkedHashSet<>();
         for (Contact c : prospect.getContacts()) {
+            if (c.name() != null && !c.name().isBlank()) {
+                prospectNames.add(normalize(c.name()));
+            }
+        }
+        // Attendee names supplied with a manual upload narrow the company to the right contact, the same way
+        // the transcript-derived contacts do — an upload need not rely on the Analyst naming the person.
+        for (ProvidedContact c : run.getProvidedContacts()) {
             if (c.name() != null && !c.name().isBlank()) {
                 prospectNames.add(normalize(c.name()));
             }

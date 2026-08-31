@@ -89,10 +89,15 @@ export interface RunDetail {
   actions: ActionView[]
 }
 
+export interface UploadAttendee {
+  name?: string
+  email?: string
+}
+
 export interface UploadRequest {
   content: string
-  prospectSlug?: string
   occurredAt?: string
+  attendees?: UploadAttendee[]
 }
 
 export interface AcceptedResponse {

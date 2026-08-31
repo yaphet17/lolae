@@ -3,6 +3,7 @@ package io.lolae.api.run.service;
 import io.lolae.api.common.exception.ResourceNotFoundException;
 import io.lolae.api.common.jpa.JsonMap;
 import io.lolae.api.common.observability.RunTrace;
+import io.lolae.api.run.domain.ProvidedContact;
 import io.lolae.api.run.domain.Run;
 import io.lolae.api.run.domain.RunRepository;
 import io.lolae.api.run.domain.RunSource;
@@ -44,14 +45,25 @@ public class RunService {
     @Transactional
     public Run createPending(RunSource source, UUID accountId, UUID createdByUserId, String transcriptHash,
                              String transcriptUri, Instant occurredAt) {
+        return createPending(source, accountId, createdByUserId, null, transcriptHash, transcriptUri, occurredAt,
+                List.of(), List.of());
+    }
+
+    @Transactional
+    public Run createPending(RunSource source, UUID accountId, UUID createdByUserId, UUID prospectId,
+                             String transcriptHash, String transcriptUri, Instant occurredAt,
+                             List<String> contactEmails, List<ProvidedContact> providedContacts) {
         Run run = new Run()
                 .setStatus(RunStatus.PENDING)
                 .setSource(source)
                 .setAccountId(accountId)
                 .setCreatedByUserId(createdByUserId)
+                .setProspectId(prospectId)
                 .setTranscriptHash(transcriptHash)
                 .setTranscriptUri(transcriptUri)
-                .setOccurredAt(occurredAt);
+                .setOccurredAt(occurredAt)
+                .setContactEmails(contactEmails)
+                .setProvidedContacts(providedContacts);
         return runs.save(run);
     }
 

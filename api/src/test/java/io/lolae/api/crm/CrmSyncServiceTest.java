@@ -107,6 +107,26 @@ class CrmSyncServiceTest {
     }
 
     @Test
+    void providedAttendeeName_narrowsCompanyMatchToTheRightContact() {
+        provider.companyByDomain = Optional.of(new CrmObject(CrmObjectType.COMPANY, "9", "Acme",
+                Map.of("name", "Acme")));
+        provider.companyContacts = List.of(
+                new CrmObject(CrmObjectType.CONTACT, "700", "Sam Other", Map.of("email", "sam@acme.com")),
+                new CrmObject(CrmObjectType.CONTACT, "701", "Jane Doe", Map.of("email", "jane@acme.com")));
+        // The email did not resolve a contact directly and the Analyst named no contacts — only the uploaded
+        // attendee name is available to pick the person out of the company.
+        Run run = new Run().setAccountId(ACCOUNT).setCreatedByUserId(USER).setContactEmails(List.of())
+                .setProvidedContacts(List.of(new io.lolae.api.run.domain.ProvidedContact("Jane Doe", "jane@acme.com")));
+        Prospect prospect = new Prospect().setName("Acme").setContacts(List.of()).setDomains(List.of("acme.com"));
+
+        CrmTarget target = service.resolveTarget(run, prospect).orElseThrow();
+
+        assertThat(target.object().type()).isEqualTo(CrmObjectType.CONTACT);
+        assertThat(target.object().id()).isEqualTo("701");
+        assertThat(target.matchedBy()).isEqualTo(MatchedBy.COMPANY_DOMAIN);
+    }
+
+    @Test
     void secondProposalForSameRunIsSkipped() {
         when(repository.findByRunId(any())).thenReturn(Optional.of(new CrmProposal()));
         provider.contactByEmail = Optional.of(new CrmObject(CrmObjectType.CONTACT, "501", "Jane Doe", Map.of()));
