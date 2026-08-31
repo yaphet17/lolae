@@ -72,7 +72,7 @@ lolae:
         grounding: google-search
     vertex:
       project-id: ${GCP_PROJECT_ID:lolae-506710}
-      location: ${VERTEX_LOCATION:us-central1}
+      location: ${VERTEX_LOCATION:global}
       embedding-model: ${VERTEX_EMBEDDING_MODEL:text-embedding-005}
   ingestion:
     webhook-token: ${LOLAE_WEBHOOK_TOKEN}

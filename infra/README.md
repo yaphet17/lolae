@@ -1,6 +1,6 @@
 # Lolae infrastructure (Terraform)
 
-All Lolae cloud infrastructure is provisioned here — no console-clicked resources (D6). Two
+All Lolae cloud infrastructure is provisioned here - no console-clicked resources (D6). Two
 environments (D7): **local** (Docker Compose; only its GCS bucket is cloud, D10) and **production**
 (the full stack in project `lolae-506710`).
 
@@ -12,11 +12,13 @@ environments (D7): **local** (Docker Compose; only its GCS bucket is cloud, D10)
 | `storage.tf` | Per-environment transcripts bucket (always created) |
 | `pubsub.tf` | Topics `transcripts.received`, `prep.tick`; pull subscription |
 | `cloudsql.tf` | Cloud SQL Postgres 16 (pgvector via Flyway) |
-| `secrets.tf` | Secret Manager entries (webhook token, db password) |
+| `secrets.tf` | Secret Manager entries (webhook token, db password, encryption keys, Meet OAuth secret) |
 | `identity_platform.tf` | Google Identity Platform config (D8) |
 | `iam.tf` | Runtime service account + least-privilege bindings |
-| `cloudrun.tf` | The single Cloud Run service (D2) |
-| `artifact_registry.tf` | Docker repository for the `api` image |
+| `cloudrun.tf` | The `lolae-api` Cloud Run service (HTTP + Pub/Sub subscriber) |
+| `cloudrun_ui.tf` | The `lolae-ui` Cloud Run service (Nuxt SPA) |
+| `scheduler.tf` | Cloud Scheduler daily prep tick (FR-6.1) |
+| `artifact_registry.tf` | Docker repository for the `api` and `ui` images |
 | `cicd.tf` | Cloud Build CD: GitHub connection, build SA, manual deploy trigger, WIF for GitHub Actions |
 
 `provision_compute=false` (local) creates only the bucket; `true` (production) creates everything.
@@ -48,7 +50,7 @@ terraform apply -var-file=environments/local.tfvars
 
 **Production** (production workspace). **Infra** is applied locally so production secrets and Terraform
 state stay off GitHub; **the image is built, pushed, and deployed by Cloud Build** ([`cloudbuild.yaml`](../cloudbuild.yaml)).
-On a push to `main`, GitHub Actions CI re-runs the Gradle tests and — only if they pass — invokes the
+On a push to `main`, GitHub Actions CI re-runs the Gradle tests and - only if they pass - invokes the
 manual `lolae-deploy-main` trigger over keyless Workload Identity Federation; CD itself is build +
 deploy only.
 
@@ -82,7 +84,7 @@ terraform apply -var-file=environments/production.tfvars \
 terraform output cloudbuild_connection   # resource name of the connection to authorize
 
 # 4. Wire GitHub Actions to GCP (keyless, WIF). Copy these two outputs into the repo's Actions
-#    *variables* (GitHub → Settings → Secrets and variables → Actions → Variables), not secrets —
+#    *variables* (GitHub → Settings → Secrets and variables → Actions → Variables), not secrets -
 #    neither value is sensitive:
 terraform output gha_workload_identity_provider   # → repo variable GCP_WORKLOAD_IDENTITY_PROVIDER
 terraform output gha_deployer_sa                  # → repo variable GCP_DEPLOYER_SA
@@ -94,13 +96,13 @@ terraform output gha_deployer_sa                  # → repo variable GCP_DEPLOY
   runs `./gradlew build` and, only if tests pass, invokes the `lolae-deploy-main` trigger, which runs
   [`cloudbuild.yaml`](../cloudbuild.yaml): build → push → `gcloud run services update --image`. No local
   step.
-- **Deploy the api and ui independently.** CI picks a target from the changed paths — a push that only
+- **Deploy the api and ui independently.** CI picks a target from the changed paths - a push that only
   touches `api/` rolls out just the api, one that only touches `ui/` rolls out just the ui, and a shared
   change (infra, `cloudbuild.yaml`, workflows, docs) deploys both. To force a single service, run the
   workflow manually: **Actions → CI → Run workflow** (on `main`) and pick `deploy_target` = `api` or
   `ui`. Under the hood this is the `_DEPLOY_TARGET` substitution (`all` | `api` | `ui`) on the build.
   (To deploy a specific commit by hand: `gcloud builds triggers run lolae-deploy-main --sha=<commit>
-  --region=us-central1 --substitutions=_DEPLOY_TARGET=api` — drop the last flag for both.)
+  --region=us-central1 --substitutions=_DEPLOY_TARGET=api` - drop the last flag for both.)
 - **Change infra** (env, secrets, tiers, IAM): edit `.tf` and re-run the full apply from step 2 (keep
   the same `-var`s). The running image is preserved (ignored).
 
