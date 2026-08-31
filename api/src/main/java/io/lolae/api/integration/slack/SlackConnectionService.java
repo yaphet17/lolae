@@ -1,49 +1,49 @@
 package io.lolae.api.integration.slack;
 
-import io.lolae.api.common.security.SecretCipher;
+import io.lolae.api.common.jpa.JsonMap;
+import io.lolae.api.integration.connection.Connection;
+import io.lolae.api.integration.connection.ConnectionService;
+import io.lolae.api.integration.connection.ConnectionType;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
- * The per-tenant Slack connection lifecycle (multi-tenant SaaS): a user saves their bot token and target
- * channel; the token is encrypted at rest. {@link #toConfig} decrypts a stored connection into the
- * {@link SlackConfig} the adapter runs on, so encryption lives only at this seam.
+ * The Slack connection lifecycle over the generic connection store. Slack is {@link ConnectionType#SLACK} —
+ * account-scoped: one connection per account, shared by its members, so teammates post to the same
+ * workspace. The bot token is a secret, encrypted at rest by {@link ConnectionService} and only ever
+ * decrypted in {@link #toConfig}. This facade maps Slack's fields onto the generic store.
  */
 @Service
 public class SlackConnectionService {
 
-    private final SlackConnectionRepository connections;
-    private final SecretCipher cipher;
+    private final ConnectionService connections;
 
-    public SlackConnectionService(SlackConnectionRepository connections, SecretCipher cipher) {
+    public SlackConnectionService(ConnectionService connections) {
         this.connections = connections;
-        this.cipher = cipher;
     }
 
-    /** Creates or replaces the caller's Slack connection, encrypting the bot token. */
-    @Transactional
-    public SlackConnection connect(String ownerId, String botToken, String defaultChannel) {
-        SlackConnection connection = connections.findByOwnerId(ownerId)
-                .orElseGet(() -> new SlackConnection().setOwnerId(ownerId));
-        connection.setBotToken(cipher.encrypt(botToken.strip()))
-                .setDefaultChannel(defaultChannel.strip());
-        return connections.save(connection);
+    /** Creates or replaces the account's Slack connection, encrypting the bot token. */
+    public Connection connect(UUID accountId, UUID actingUserId, String botToken, String defaultChannel) {
+        JsonMap config = new JsonMap().and("defaultChannel", defaultChannel.strip());
+        return connections.upsertAccountConnection(accountId, actingUserId, ConnectionType.SLACK, config,
+                Map.of("botToken", botToken.strip()));
     }
 
-    @Transactional(readOnly = true)
-    public Optional<SlackConnection> find(String ownerId) {
-        return connections.findByOwnerId(ownerId);
+    public Optional<Connection> find(UUID accountId) {
+        return connections.findAccountConnection(accountId, ConnectionType.SLACK);
     }
 
     /** Decrypts a stored connection into the settings the adapter runs on. */
-    public SlackConfig toConfig(SlackConnection connection) {
-        return new SlackConfig(cipher.decrypt(connection.getBotToken()), connection.getDefaultChannel());
+    public SlackConfig toConfig(Connection connection) {
+        Object channel = connection.getConfig() == null ? null : connection.getConfig().get("defaultChannel");
+        return new SlackConfig(connections.secrets(connection).get("botToken"),
+                channel == null ? null : channel.toString());
     }
 
-    @Transactional
-    public void disconnect(String ownerId) {
-        connections.findByOwnerId(ownerId).ifPresent(connections::delete);
+    public void disconnect(UUID accountId) {
+        connections.deleteAccountConnection(accountId, ConnectionType.SLACK);
     }
 }

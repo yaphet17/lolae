@@ -9,8 +9,6 @@ import io.lolae.api.backlog.TicketTrackers;
 import io.lolae.api.briefing.Briefing;
 import io.lolae.api.briefing.BriefingInput;
 import io.lolae.api.common.jpa.JsonMap;
-import io.lolae.api.identity.User;
-import io.lolae.api.identity.UserRepository;
 import io.lolae.api.ingestion.TranscriptStore;
 import io.lolae.api.messaging.TeamMessenger.MessageRef;
 import io.lolae.api.messaging.TeamMessengers;
@@ -56,14 +54,12 @@ public class Orchestrator {
     private final SignalService signalService;
     private final TicketTrackers trackers;
     private final TeamMessengers messengers;
-    private final UserRepository users;
     private final ObjectMapper objectMapper;
 
     public Orchestrator(ActionLedger ledger, TranscriptStore transcriptStore, Analyst analyst,
                         MemoryAgent memoryAgent, ProspectService prospectService, Researcher researcher,
                         Backlog backlog, Briefing briefing, SignalService signalService,
-                        TicketTrackers trackers, TeamMessengers messengers, UserRepository users,
-                        ObjectMapper objectMapper) {
+                        TicketTrackers trackers, TeamMessengers messengers, ObjectMapper objectMapper) {
         this.ledger = ledger;
         this.transcriptStore = transcriptStore;
         this.analyst = analyst;
@@ -75,19 +71,7 @@ public class Orchestrator {
         this.signalService = signalService;
         this.trackers = trackers;
         this.messengers = messengers;
-        this.users = users;
         this.objectMapper = objectMapper;
-    }
-
-    /**
-     * The key identifying which tenant's connected Jira/Slack a run's side effects use. Integrations are
-     * still keyed by the owner's Identity Platform uid (per-user connection tables); the generic
-     * account/user-scoped connection store replaces this bridge in the next phase. Null (webhook, or an
-     * unknown user) routes to the log/simulated adapters, exactly as before.
-     */
-    private String connectionOwnerKey(Run run) {
-        return run.getCreatedByUserId() == null ? null
-                : users.findById(run.getCreatedByUserId()).map(User::getAuthProviderId).orElse(null);
     }
 
     public void execute(Run run) {
@@ -214,10 +198,9 @@ public class Orchestrator {
             return null;
         }
         try {
-            String owner = connectionOwnerKey(run);
-            BacklogResult result = backlog.invoke(new BacklogInput(owner, analysis, prospect,
-                    run.getOccurredAtOrCreated(), ledger.actionedFeatures(run)));
-            boolean simulated = trackers.forTenant(owner).simulated();
+            BacklogResult result = backlog.invoke(new BacklogInput(run.getAccountId(), run.getCreatedByUserId(),
+                    analysis, prospect, run.getOccurredAtOrCreated(), ledger.actionedFeatures(run)));
+            boolean simulated = trackers.forOwner(run.getAccountId(), run.getCreatedByUserId()).simulated();
             int created = 0;
             int commented = 0;
             for (BacklogResult.TicketOutcome outcome : result.outcomes()) {
@@ -261,12 +244,11 @@ public class Orchestrator {
         try {
             Deltas deltas = memory == null ? null : memory.deltas();
             String researchHighlights = research != null && research.identified() ? research.highlights() : null;
-            String owner = connectionOwnerKey(run);
-            MessageRef ref = briefing.invoke(new BriefingInput(owner, prospect, analysis, deltas,
+            MessageRef ref = briefing.invoke(new BriefingInput(run.getAccountId(), prospect, analysis, deltas,
                     backlogResult, researchHighlights, skipped));
             ledger.record(run, PipelineAgent.BRIEFING, ActionType.SLACK_POST, ActionStatus.SUCCEEDED,
                     ref.ref(), JsonMap.of("channel", ref.channel()).and("url", ref.url()),
-                    messengers.forTenant(owner).simulated());
+                    messengers.forAccount(run.getAccountId()).simulated());
             log.info("run={} agent=briefing step=succeeded channel={}", run.getId(), ref.channel());
         } catch (Throwable t) {
             ledger.record(run, PipelineAgent.BRIEFING, ActionType.SLACK_POST, ActionStatus.SKIPPED,

@@ -1,9 +1,9 @@
 package io.lolae.api.integration.slack;
 
-import com.google.firebase.auth.FirebaseToken;
+import io.lolae.api.identity.CurrentPrincipal;
+import io.lolae.api.integration.connection.Connection;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -13,8 +13,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Per-tenant Slack connection endpoints (US-1). All are user-facing (GIP-guarded); the current user (GIP
- * uid) is the tenant key. The bot token is write-only — {@code status} never returns it.
+ * Per-account Slack connection endpoints (US-1). All are user-facing (GIP-guarded); Slack is connected once
+ * per account and shared by its members. The bot token is write-only — {@code status} never returns it.
  */
 @RestController
 @RequestMapping("/v1/integrations/slack")
@@ -27,31 +27,27 @@ public class SlackConnectionController {
     }
 
     @PutMapping("/connection")
-    public SlackStatus connect(@AuthenticationPrincipal FirebaseToken user,
-                               @Valid @RequestBody SlackConnectionRequest request) {
-        SlackConnection saved = connections.connect(ownerId(user), request.getBotToken(),
-                request.getDefaultChannel());
+    public SlackStatus connect(CurrentPrincipal principal, @Valid @RequestBody SlackConnectionRequest request) {
+        Connection saved = connections.connect(principal.accountId(), principal.userId(),
+                request.getBotToken(), request.getDefaultChannel());
         return status(saved);
     }
 
     @GetMapping("/status")
-    public SlackStatus status(@AuthenticationPrincipal FirebaseToken user) {
-        return connections.find(ownerId(user)).map(this::status)
+    public SlackStatus status(CurrentPrincipal principal) {
+        return connections.find(principal.accountId()).map(this::status)
                 .orElseGet(() -> new SlackStatus(false, null));
     }
 
     @PostMapping("/disconnect")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void disconnect(@AuthenticationPrincipal FirebaseToken user) {
-        connections.disconnect(ownerId(user));
+    public void disconnect(CurrentPrincipal principal) {
+        connections.disconnect(principal.accountId());
     }
 
-    private SlackStatus status(SlackConnection connection) {
-        return new SlackStatus(true, connection.getDefaultChannel());
-    }
-
-    private String ownerId(FirebaseToken user) {
-        return user != null ? user.getUid() : "local-dev";
+    private SlackStatus status(Connection connection) {
+        Object channel = connection.getConfig() == null ? null : connection.getConfig().get("defaultChannel");
+        return new SlackStatus(true, channel == null ? null : channel.toString());
     }
 
     public record SlackStatus(boolean connected, String defaultChannel) {

@@ -60,7 +60,7 @@ public class Backlog extends Agent<BacklogInput, BacklogResult> {
     @Override
     protected BacklogResult run(BacklogInput input) {
         // Multi-tenant: file into the run owner's connected Jira (or the log adapter when unconnected).
-        TicketTracker tickets = trackers.forTenant(input.tenantId());
+        TicketTracker tickets = trackers.forOwner(input.accountId(), input.userId());
         List<TicketOutcome> outcomes = new ArrayList<>();
         for (CallAnalysis.FeatureRequest request : input.analysis().featureRequests()) {
             if (request.request() == null || request.request().isBlank()) {
