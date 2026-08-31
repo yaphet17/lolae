@@ -104,6 +104,7 @@ and decisions — keep it updated).
 
 - Keep naming and style consistent with surrounding code. Avoid new dependencies when existing utilities solve the problem.
 - This is a blocking stack: controllers and services return plain values (or `ResponseEntity<T>`); never introduce reactive types.
+- `RestClient` URIs: a value carrying its own `/` (a Google resource name like `subscriptions/{id}`) must be a **literal path segment** (`.uri(b -> b.path("/" + name).build())`), never a `{var}` placeholder — placeholder expansion percent-encodes the slash to `%2F` and the API 404s.
 - Layering (within each feature package):
   - Repositories do data access only. Prefer Spring Data derived query methods; use a `Specification` builder for queries whose predicates vary per request.
   - An entity's repository is accessed only from its owning service; other services go through that service so invariants stay in one place.
