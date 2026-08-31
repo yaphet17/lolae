@@ -8,12 +8,16 @@ const status = ref<JiraStatus>({ connected: false, baseUrl: null, email: null, p
 const form = reactive({ baseUrl: '', email: '', apiToken: '', projectKey: '', defaultIssueType: 'Task' })
 const busy = ref(false)
 const error = ref('')
+// Gate the status-dependent UI until the first status load resolves, so the connect
+// form doesn't flash before we know the account is already connected.
+const loaded = ref(false)
 
 async function load() {
   const res = await $jiraService.status()
   if (res.isSuccessResponse() && res.data) {
     status.value = res.data
   }
+  loaded.value = true
 }
 onMounted(load)
 
@@ -45,11 +49,27 @@ async function disconnect() {
       <div class="flex items-start gap-3">
         <img src="/logos/jira.svg" alt="" class="h-9 w-9 shrink-0 object-contain">
         <div>
-          <p class="text-sm font-medium">
+          <p class="flex items-center gap-1.5 text-sm font-medium">
             Jira
+            <CommonInfoTip label="How to create a Jira API token">
+              <span class="mb-1 block font-semibold text-ink">Create a Jira API token</span>
+              <ol class="list-decimal space-y-1 pl-4 text-muted">
+                <li>Go to <span class="font-medium text-ink">id.atlassian.com/manage-profile/security/api-tokens</span> and choose “Create API token”.</li>
+                <li>Copy the token and paste it above, along with the same account’s email and your site URL.</li>
+              </ol>
+              <span class="mt-2 block text-muted">
+                The account needs <span class="font-medium text-ink">Browse Projects</span>,
+                <span class="font-medium text-ink">Create Issues</span>,
+                <span class="font-medium text-ink">Edit Issues</span>, and
+                <span class="font-medium text-ink">Add Comments</span> permission on the target project.
+              </span>
+            </CommonInfoTip>
           </p>
           <p class="text-xs text-muted">
-            <template v-if="status.connected">
+            <template v-if="!loaded">
+              Checking connection…
+            </template>
+            <template v-else-if="status.connected">
               Connected to {{ status.projectKey }} at {{ status.baseUrl }}. The Backlog agent files tickets here.
             </template>
             <template v-else>
@@ -58,7 +78,7 @@ async function disconnect() {
           </p>
         </div>
       </div>
-      <div class="flex shrink-0 items-center gap-3">
+      <div v-if="loaded" class="flex shrink-0 items-center gap-3">
         <CommonBadge
           :label="status.connected ? 'Connected' : 'Not configured'"
           :tone="status.connected ? 'positive' : 'neutral'"
@@ -74,7 +94,7 @@ async function disconnect() {
       </div>
     </div>
 
-    <form v-if="!status.connected" class="mt-4 grid gap-3 sm:grid-cols-2" @submit.prevent="connect">
+    <form v-if="loaded && !status.connected" class="mt-4 grid gap-3 sm:grid-cols-2" @submit.prevent="connect">
       <div class="sm:col-span-2">
         <label class="label" for="jira-base-url">Site URL</label>
         <input

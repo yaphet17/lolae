@@ -16,7 +16,7 @@ const steps = [
     <!-- Nav -->
     <header class="border-b border-line">
       <div class="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-        <AppLogo size="md" />
+        <AppLogo to="/" size="md" />
         <nav class="flex items-center gap-6">
           <a href="#how" class="hidden text-sm font-medium sm:inline">How it works</a>
           <a href="#integrations" class="hidden text-sm font-medium sm:inline">Integrations</a>
@@ -113,16 +113,20 @@ const steps = [
       <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-14 gap-y-4 px-6 py-6">
         <span class="text-xs font-bold uppercase tracking-[0.14em] text-muted/70">Plugs into your stack</span>
         <div class="flex items-center gap-2.5 font-semibold text-[#55463f]">
-          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="14" height="14" rx="3" /><path d="M17 10l4-2.5v9L17 14" /></svg>
+          <img src="/logos/meet.svg" alt="" class="h-5 w-5 object-contain">
           Google Meet
         </div>
         <div class="flex items-center gap-2.5 font-semibold text-[#55463f]">
-          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 3v8M15 13v8M3 9h8M13 15h8" /><circle cx="9" cy="13" r="2" /><circle cx="15" cy="11" r="2" /></svg>
+          <img src="/logos/slack.svg" alt="" class="h-5 w-5 object-contain">
           Slack
         </div>
         <div class="flex items-center gap-2.5 font-semibold text-[#55463f]">
-          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 9-9 9-9-9z" /><path d="M12 8l4 4-4 4-4-4z" /></svg>
+          <img src="/logos/jira.svg" alt="" class="h-5 w-5 object-contain">
           Jira
+        </div>
+        <div class="flex items-center gap-2.5 font-semibold text-[#55463f]">
+          <img src="/logos/hubspot-logo.svg" alt="" class="h-5 w-5 object-contain">
+          HubSpot
         </div>
       </div>
     </section>
@@ -172,7 +176,7 @@ const steps = [
     <!-- Footer -->
     <footer class="border-t border-line">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-10">
-        <AppLogo size="sm" />
+        <AppLogo to="/" size="sm" />
         <div class="flex flex-wrap items-center gap-7 text-sm text-muted">
           <span>© 2026 Lolae</span>
         </div>
