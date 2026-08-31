@@ -1,7 +1,6 @@
 package io.lolae.api.mapping;
 
-import com.google.firebase.auth.FirebaseToken;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import io.lolae.api.identity.CurrentPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -14,8 +13,8 @@ import java.util.UUID;
 
 /**
  * Pending-mapping queue and one-click resolve (FR-1.7, US-3). User-facing — guarded by the Identity
- * Platform filter. The queue is scoped to the caller's tenant (their connected user), so one customer only
- * ever sees and resolves their own calls. Resolving a mapping resumes the pipeline for that Meet run.
+ * Platform filter. The queue is scoped to the caller's account, so members see and resolve their account's
+ * calls (and only those). Resolving a mapping resumes the pipeline for that Meet run.
  */
 @RestController
 @RequestMapping("/v1/pending-mappings")
@@ -28,18 +27,14 @@ public class PendingMappingController {
     }
 
     @GetMapping
-    public List<PendingMappingResponse> list(@AuthenticationPrincipal FirebaseToken user) {
-        return pendingMappingService.list(tenantId(user));
+    public List<PendingMappingResponse> list(CurrentPrincipal principal) {
+        return pendingMappingService.list(principal.accountId());
     }
 
     @PostMapping("/{runId}/resolve")
     public ResolveMappingResponse resolve(@PathVariable UUID runId,
                                           @RequestBody ResolveMappingRequest request,
-                                          @AuthenticationPrincipal FirebaseToken user) {
-        return pendingMappingService.resolve(runId, request, tenantId(user));
-    }
-
-    private String tenantId(FirebaseToken user) {
-        return user != null ? user.getUid() : "local-dev";
+                                          CurrentPrincipal principal) {
+        return pendingMappingService.resolve(runId, request, principal.accountId(), principal.userId());
     }
 }

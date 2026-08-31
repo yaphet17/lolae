@@ -1,6 +1,8 @@
 package io.lolae.api.prep;
 
 import io.lolae.api.ai.Agent;
+import io.lolae.api.identity.User;
+import io.lolae.api.identity.UserRepository;
 import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessage.Block;
 import io.lolae.api.messaging.TeamMessage.Context;
@@ -33,10 +35,12 @@ public class Prep extends Agent<PrepInput, MessageRef> {
 
     private final TeamMessengers messengers;
     private final PrepProperties properties;
+    private final UserRepository users;
 
-    public Prep(TeamMessengers messengers, PrepProperties properties) {
+    public Prep(TeamMessengers messengers, PrepProperties properties, UserRepository users) {
         this.messengers = messengers;
         this.properties = properties;
+        this.users = users;
     }
 
     @Override
@@ -47,7 +51,14 @@ public class Prep extends Agent<PrepInput, MessageRef> {
     @Override
     protected MessageRef run(PrepInput input) {
         // Multi-tenant: post to the prospect owner's connected Slack (or the log adapter when unconnected).
-        return messengers.forTenant(input.prospect().getTenantId()).post(properties.channel(), compose(input));
+        // Integrations are still keyed by the owner's Identity Platform uid; the generic account/user
+        // connection store replaces this bridge in the next phase.
+        return messengers.forTenant(ownerConnectionKey(input.prospect())).post(properties.channel(), compose(input));
+    }
+
+    private String ownerConnectionKey(Prospect prospect) {
+        return prospect.getCreatedByUserId() == null ? null
+                : users.findById(prospect.getCreatedByUserId()).map(User::getAuthProviderId).orElse(null);
     }
 
     private TeamMessage compose(PrepInput input) {

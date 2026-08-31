@@ -17,6 +17,8 @@ public record ProspectDetail(
         String slug,
         String stage,
         String dealHealth,
+        UUID ownerUserId,
+        String ownerName,
         String researchHighlights,
         List<String> researchSources,
         List<String> topics,
@@ -29,7 +31,7 @@ public record ProspectDetail(
         Instant updatedAt
 ) {
 
-    public static ProspectDetail of(Prospect prospect, List<Objection> objections,
+    public static ProspectDetail of(Prospect prospect, String ownerName, List<Objection> objections,
                                     List<Commitment> commitments, List<RunSummary> runs) {
         Object highlights = prospect.getFirmographics() == null ? null
                 : prospect.getFirmographics().get("researchHighlights");
@@ -39,6 +41,8 @@ public record ProspectDetail(
                 prospect.getSlug(),
                 prospect.getStage(),
                 prospect.getDealHealth(),
+                prospect.getCreatedByUserId(),
+                ownerName,
                 highlights == null ? null : highlights.toString(),
                 List.copyOf(prospect.getResearchSources()),
                 List.copyOf(prospect.getTopics()),

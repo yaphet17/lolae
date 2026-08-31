@@ -4,6 +4,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -94,8 +97,33 @@ public class IdentityService {
         return value == null || value.isBlank();
     }
 
-    /** Owner-user ids for a set of accounts is not needed yet; kept minimal to avoid speculative API. */
     public Optional<User> findUser(UUID userId) {
         return users.findById(userId);
+    }
+
+    /** Display label for one user id (see {@link #displayNames}); null for a null or unknown id. */
+    @Transactional(readOnly = true)
+    public String displayName(UUID userId) {
+        return userId == null ? null : users.findById(userId).map(IdentityService::displayLabel).orElse(null);
+    }
+
+    /**
+     * Display labels for a set of user ids, for surfacing "whose prospect/run this is" in the UI. Prefers
+     * the display name, falls back to email; ids with no user (or null ids) are simply absent from the map.
+     */
+    @Transactional(readOnly = true)
+    public Map<UUID, String> displayNames(Collection<UUID> userIds) {
+        Map<UUID, String> names = new HashMap<>();
+        for (User user : users.findByIdIn(userIds.stream().filter(id -> id != null).toList())) {
+            names.put(user.getId(), displayLabel(user));
+        }
+        return names;
+    }
+
+    private static String displayLabel(User user) {
+        if (!isBlank(user.getDisplayName())) {
+            return user.getDisplayName();
+        }
+        return isBlank(user.getEmail()) ? null : user.getEmail();
     }
 }

@@ -107,7 +107,7 @@ class CrossProspectSignalTest {
         for (DedupVerdict v : verdict) {
             canned.enqueue(v);
         }
-        UUID runId = runService.createPending(RunSource.WEBHOOK, null, UUID.randomUUID().toString(),
+        UUID runId = runService.createPending(RunSource.WEBHOOK, null, null, UUID.randomUUID().toString(),
                 "gs://b/" + prospect + ".txt", null).getId();
         runService.execute(runId);
     }

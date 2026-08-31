@@ -6,6 +6,7 @@ import io.lolae.api.common.jpa.JsonMap;
 import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessage.Header;
 import io.lolae.api.messaging.TeamMessage.Section;
+import io.lolae.api.identity.UserRepository;
 import io.lolae.api.messaging.TeamMessenger;
 import io.lolae.api.prospect.Commitment;
 import io.lolae.api.prospect.CommitmentStatus;
@@ -29,7 +30,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PrepBriefTest {
 
     private final CapturingMessenger messenger = new CapturingMessenger();
-    private final Prep prep = new Prep(tenant -> messenger, new PrepProperties("#prep", 3, "prep.tick", "prep.tick.sub"));
+    // Owner-less prospects (createdByUserId null) never trigger a user lookup, so a mock repository suffices.
+    private final Prep prep = new Prep(tenant -> messenger,
+            new PrepProperties("#prep", 3, "prep.tick", "prep.tick.sub"),
+            org.mockito.Mockito.mock(UserRepository.class));
 
     @Test
     void composesPrepBriefWithLedgerObjectionsAndTalkingPoints() {

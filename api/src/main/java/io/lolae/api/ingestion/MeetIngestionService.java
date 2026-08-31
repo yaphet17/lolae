@@ -1,6 +1,8 @@
 package io.lolae.api.ingestion;
 
 import io.lolae.api.common.jpa.JsonMap;
+import io.lolae.api.identity.CurrentPrincipal;
+import io.lolae.api.identity.IdentityService;
 import io.lolae.api.ingestion.MeetingSource.FetchedTranscript;
 import io.lolae.api.prospect.Prospect;
 import io.lolae.api.prospect.ProspectService;
@@ -34,16 +36,19 @@ public class MeetIngestionService {
     private final RunService runService;
     private final TranscriptStore transcriptStore;
     private final TranscriptEventPublisher publisher;
+    private final IdentityService identityService;
     private final Clock clock;
 
     public MeetIngestionService(MeetingSource meetingSource, ProspectService prospectService,
                                 RunService runService, TranscriptStore transcriptStore,
-                                TranscriptEventPublisher publisher, Clock clock) {
+                                TranscriptEventPublisher publisher, IdentityService identityService,
+                                Clock clock) {
         this.meetingSource = meetingSource;
         this.prospectService = prospectService;
         this.runService = runService;
         this.transcriptStore = transcriptStore;
         this.publisher = publisher;
+        this.identityService = identityService;
         this.clock = clock;
     }
 
@@ -67,8 +72,19 @@ public class MeetIngestionService {
             return Optional.of(byConference.get().getId());
         }
 
+        // The connection owner's Identity Platform uid identifies which account this Meet call belongs to.
+        // Resolving it (idempotently) maps the OAuth connection back to its internal user + account, so the
+        // run is scoped to that account and visible to its members.
+        UUID accountId = null;
+        UUID ownerUserId = null;
+        if (transcript.tenantId() != null) {
+            CurrentPrincipal owner = identityService.resolve(transcript.tenantId(), null, null);
+            accountId = owner.accountId();
+            ownerUserId = owner.userId();
+        }
+
         String hash = TranscriptHashing.sha256(transcript.content());
-        Optional<Run> byHash = runService.findByTranscriptHashForTenant(transcript.tenantId(), hash);
+        Optional<Run> byHash = runService.findByTranscriptHashForAccount(accountId, hash);
         if (byHash.isPresent()) {
             log.info("meet transcript hash={} already ingested run={} (FR-1.6)", hash, byHash.get().getId());
             return Optional.of(byHash.get().getId());
@@ -76,24 +92,23 @@ public class MeetIngestionService {
 
         String uri = transcriptStore.store(hash, transcript.content());
         Instant occurred = transcript.occurredAt() != null ? transcript.occurredAt() : Instant.now(clock);
-        String tenantId = transcript.tenantId();
 
-        Optional<Prospect> prospect = prospectService.resolveByDomain(tenantId, transcript.attendeeDomains());
+        Optional<Prospect> prospect = prospectService.resolveByDomain(accountId, transcript.attendeeDomains());
         if (prospect.isPresent()) {
-            Run run = runService.createMeetPending(
-                    tenantId, prospect.get().getId(), transcript.conferenceId(), hash, uri, occurred);
+            Run run = runService.createMeetPending(accountId, ownerUserId, prospect.get().getId(),
+                    transcript.conferenceId(), hash, uri, occurred);
             publisher.publish(run.getId());
-            log.info("meet conference={} tenant={} resolved to prospect={} run={} — pipeline queued",
-                    transcript.conferenceId(), tenantId, prospect.get().getId(), run.getId());
+            log.info("meet conference={} account={} resolved to prospect={} run={} — pipeline queued",
+                    transcript.conferenceId(), accountId, prospect.get().getId(), run.getId());
             return Optional.of(run.getId());
         }
 
         JsonMap pendingContext = JsonMap.of("attendeeDomains", new ArrayList<>(transcript.attendeeDomains()))
                 .and("attendeeEmails", List.copyOf(transcript.attendeeEmails()));
-        Run run = runService.createMeetPendingMapping(
-                tenantId, transcript.conferenceId(), hash, uri, occurred, pendingContext);
-        log.info("meet conference={} tenant={} unresolved domains={} run={} — held in pending-mapping (FR-1.7)",
-                transcript.conferenceId(), tenantId, transcript.attendeeDomains(), run.getId());
+        Run run = runService.createMeetPendingMapping(accountId, ownerUserId,
+                transcript.conferenceId(), hash, uri, occurred, pendingContext);
+        log.info("meet conference={} account={} unresolved domains={} run={} — held in pending-mapping (FR-1.7)",
+                transcript.conferenceId(), accountId, transcript.attendeeDomains(), run.getId());
         return Optional.of(run.getId());
     }
 }

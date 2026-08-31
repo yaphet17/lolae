@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -39,24 +40,26 @@ public class PendingMappingService {
     }
 
     @Transactional(readOnly = true)
-    public List<PendingMappingResponse> list(String tenantId) {
-        return runService.pendingMappings(tenantId).stream().map(PendingMappingResponse::from).toList();
+    public List<PendingMappingResponse> list(UUID accountId) {
+        return runService.pendingMappings(accountId).stream().map(PendingMappingResponse::from).toList();
     }
 
     @Transactional
-    public ResolveMappingResponse resolve(UUID runId, ResolveMappingRequest request, String tenantId) {
-        Run run = runService.getPendingMapping(runId, tenantId);
+    public ResolveMappingResponse resolve(UUID runId, ResolveMappingRequest request, UUID accountId,
+                                          UUID resolvedByUserId) {
+        Run run = runService.getPendingMapping(runId, accountId);
         List<String> domains = domainsOf(run.getPendingContext());
-        UUID prospectId = resolveProspect(request, domains, tenantId);
+        UUID prospectId = resolveProspect(request, domains, accountId, resolvedByUserId);
 
         Run bound = runService.bindProspect(runId, prospectId);
         publisher.publish(runId);
-        log.info("pending-mapping run={} tenant={} resolved to prospect={} — pipeline resumed",
-                runId, tenantId, prospectId);
+        log.info("pending-mapping run={} account={} resolved to prospect={} — pipeline resumed",
+                runId, accountId, prospectId);
         return new ResolveMappingResponse(bound.getId(), prospectId, bound.getStatus());
     }
 
-    private UUID resolveProspect(ResolveMappingRequest request, List<String> domains, String tenantId) {
+    private UUID resolveProspect(ResolveMappingRequest request, List<String> domains, UUID accountId,
+                                 UUID resolvedByUserId) {
         boolean hasExisting = request.getProspectId() != null;
         boolean hasNew = request.getNewProspectName() != null && !request.getNewProspectName().isBlank();
         if (hasExisting == hasNew) {
@@ -64,13 +67,14 @@ public class PendingMappingService {
         }
         if (hasExisting) {
             Prospect prospect = prospectService.find(request.getProspectId())
-                    .filter(p -> tenantId != null && tenantId.equals(p.getTenantId()))
+                    .filter(p -> Objects.equals(accountId, p.getAccountId()))
                     .orElseThrow(() -> new ResourceNotFoundException(
                             "Prospect not found: " + request.getProspectId()));
             prospectService.addDomains(prospect.getId(), domains);
             return prospect.getId();
         }
-        return prospectService.createForMapping(tenantId, request.getNewProspectName(), domains).getId();
+        return prospectService.createForMapping(accountId, resolvedByUserId,
+                request.getNewProspectName(), domains).getId();
     }
 
     @SuppressWarnings("unchecked")
