@@ -7,6 +7,8 @@ import { MappingService } from '~/services/mapping-service'
 import { MeetService } from '~/services/meet-service'
 import { JiraService } from '~/services/jira-service'
 import { SlackService } from '~/services/slack-service'
+import { HubspotService } from '~/services/hubspot-service'
+import { CrmService } from '~/services/crm-service'
 
 // Wires the API services onto the shared Axios instance and provides them as $...Service helpers.
 // Components consume these rather than calling Axios directly.
@@ -27,6 +29,8 @@ export default defineNuxtPlugin({
         meetService: new MeetService(api),
         jiraService: new JiraService(api),
         slackService: new SlackService(api),
+        hubspotService: new HubspotService(api),
+        crmService: new CrmService(api),
       },
     }
   },

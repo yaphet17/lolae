@@ -59,9 +59,14 @@ users to `/verify-email`, and `login`/`signup` route them there too. `useAuth` w
 fire `onAuthStateChanged`, so `reloadUser` pushes the refreshed user into the store itself — otherwise
 the guard keeps bouncing a just-verified user. Google accounts arrive already verified.
 
-Integrations are per-tenant: Settings has connect cards for Meet, Slack (`SettingsSlackCard`), and
-Jira (`SettingsJiraCard`) backed by `slack-service`/`jira-service`; the connect forms POST write-only
-secrets (bot/API tokens) that the API never returns.
+Integrations are per-tenant: Settings has connect cards for Meet, Slack (`SettingsSlackCard`),
+Jira (`SettingsJiraCard`), and HubSpot (`SettingsHubspotCard`) backed by `slack-service`/`jira-service`/
+`hubspot-service`; the connect forms POST write-only secrets (bot/API/CRM tokens) that the API never returns.
+The **CRM review** page (`/crm-review`, `crm-service`) is the confirm-before-update surface: after a meeting
+Lolae proposes HubSpot changes (a summary + field fills), and the user approves/rejects each change here —
+nothing is written to the CRM until approved. Its sidebar badge shares the `crm-proposals` data key so
+approving refreshes the count (same pattern as pending mappings). This review/approve flow is the one place
+the read-mostly UI acts on the CRM; it does not add free-form CRM editing.
 
 Services return responses wrapped by `app/utils/api-wrapper.ts`; check success with
 `response.isSuccessResponse()` and read errors via `response.error?.message`. The API

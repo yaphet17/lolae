@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import type { PendingMapping } from '~/type/lolae'
+import type { CrmProposal, PendingMapping } from '~/type/lolae'
 
 const store = useAuthStore()
 const { logout } = useAuth()
-const { $mappingService } = useNuxtApp()
+const { $mappingService, $crmService } = useNuxtApp()
 
 const nav = [
   { to: '/prospects', label: 'Prospects', icon: 'prospects' },
   { to: '/runs', label: 'Runs', icon: 'runs' },
   { to: '/upload', label: 'Upload transcript', icon: 'upload' },
   { to: '/pending-mapping', label: 'Pending mappings', icon: 'pending' },
+  { to: '/crm-review', label: 'CRM review', icon: 'crm' },
   { to: '/settings', label: 'Settings', icon: 'settings' },
 ] as const
 
@@ -23,6 +24,21 @@ const { data: mappings } = useAsyncData<PendingMapping[]>(
   { default: () => [] },
 )
 const pendingCount = computed(() => mappings.value?.length ?? 0)
+
+// Shares the crm-review page's data key, so approving a proposal there refreshes this badge too.
+const { data: crmProposals } = useAsyncData<CrmProposal[]>(
+  'crm-proposals',
+  async () => {
+    const res = await $crmService.proposals()
+    return res.isSuccessResponse() ? (res.data ?? []) : []
+  },
+  { default: () => [] },
+)
+const crmCount = computed(() => crmProposals.value?.length ?? 0)
+
+function badgeCount(icon: string) {
+  return icon === 'pending' ? pendingCount.value : icon === 'crm' ? crmCount.value : 0
+}
 
 const initials = computed(() => {
   const local = store.email?.split('@')[0] ?? ''
@@ -71,6 +87,11 @@ async function signOut() {
               <path d="M3 13h4.5l2 3h5l2-3H21" />
               <path d="M5 6h14l2 7v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5z" />
             </template>
+            <template v-else-if="item.icon === 'crm'">
+              <path d="M4 7.5C4 6 6.7 5 12 5s8 1 8 2.5-2.7 2.5-8 2.5-8-1-8-2.5z" />
+              <path d="M4 7.5v9C4 18 6.7 19 12 19s8-1 8-2.5v-9" />
+              <path d="M4 12c0 1.5 2.7 2.5 8 2.5s8-1 8-2.5" />
+            </template>
             <template v-else-if="item.icon === 'settings'">
               <path d="M4 7h16M4 12h16M4 17h16" />
               <circle cx="9" cy="7" r="2" fill="currentColor" />
@@ -81,10 +102,10 @@ async function signOut() {
           {{ item.label }}
         </span>
         <span
-          v-if="item.icon === 'pending' && pendingCount > 0"
+          v-if="badgeCount(item.icon) > 0"
           class="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-white"
         >
-          {{ pendingCount }}
+          {{ badgeCount(item.icon) }}
         </span>
       </NuxtLink>
     </nav>

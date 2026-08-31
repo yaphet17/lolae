@@ -5,5 +5,6 @@ public enum ActionType {
     JIRA_CREATE,
     JIRA_UPDATE,
     SLACK_POST,
-    PROFILE_WRITE
+    PROFILE_WRITE,
+    CRM_SYNC
 }

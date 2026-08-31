@@ -36,6 +36,10 @@ lolae:
     provider: ${LOLAE_TICKETS_PROVIDER:log}
   messenger:
     provider: ${LOLAE_MESSENGER_PROVIDER:log}
+  crm:
+    provider: ${LOLAE_CRM_PROVIDER:log}
+    summary-property-name: ${LOLAE_CRM_SUMMARY_PROPERTY:lolae_summary}
+    hubspot-base-url: ${LOLAE_CRM_HUBSPOT_BASE_URL:https://api.hubapi.com}
   briefing:
     channel: ${LOLAE_BRIEFING_CHANNEL:#lolae-briefings}
   prep:

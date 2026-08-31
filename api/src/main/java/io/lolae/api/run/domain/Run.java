@@ -66,6 +66,10 @@ public class Run {
     private JsonMap pendingContext;
 
     @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "contact_emails")
+    private List<String> contactEmails = new ArrayList<>();
+
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "call_analysis")
     private JsonMap callAnalysis;
 
@@ -176,6 +180,15 @@ public class Run {
 
     public Run setPendingContext(JsonMap pendingContext) {
         this.pendingContext = pendingContext;
+        return this;
+    }
+
+    public List<String> getContactEmails() {
+        return contactEmails == null ? List.of() : contactEmails;
+    }
+
+    public Run setContactEmails(List<String> contactEmails) {
+        this.contactEmails = contactEmails;
         return this;
     }
 

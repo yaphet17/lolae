@@ -7,5 +7,6 @@ public enum PipelineAgent {
     MEMORY,
     BACKLOG,
     BRIEFING,
-    PREP
+    PREP,
+    CRM
 }

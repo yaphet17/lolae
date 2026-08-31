@@ -68,6 +68,11 @@ public class Briefing extends Agent<BriefingInput, MessageRef> {
             blocks.add(new Section(research));
         }
 
+        String crm = crmSection(input.crm());
+        if (crm != null) {
+            blocks.add(new Section(crm));
+        }
+
         String actionItems = actionItemsSection(analysis);
         if (actionItems != null) {
             blocks.add(new Section(actionItems));
@@ -121,6 +126,21 @@ public class Briefing extends Agent<BriefingInput, MessageRef> {
 
     private String researchSection(String highlights) {
         return highlights == null || highlights.isBlank() ? null : "*Research*\n" + highlights;
+    }
+
+    private String crmSection(io.lolae.api.crm.CrmContext crm) {
+        if (crm == null || crm.isEmpty()) {
+            return null;
+        }
+        List<String> parts = new ArrayList<>();
+        if (crm.contactName() != null && !crm.contactName().isBlank()) {
+            parts.add(crm.jobTitle() == null || crm.jobTitle().isBlank()
+                    ? crm.contactName() : crm.contactName() + " — " + crm.jobTitle());
+        }
+        if (crm.companyName() != null && !crm.companyName().isBlank()) {
+            parts.add(crm.companyName());
+        }
+        return parts.isEmpty() ? null : "*CRM*\n" + String.join(" · ", parts);
     }
 
     private String actionItemsSection(CallAnalysis analysis) {

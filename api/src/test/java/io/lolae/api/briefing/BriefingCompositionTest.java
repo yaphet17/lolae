@@ -38,7 +38,7 @@ class BriefingCompositionTest {
                 new TicketOutcome("SSO", Action.CREATED, "ACME-1", "https://acme.atlassian.net/browse/ACME-1")));
 
         briefing.invoke(new BriefingInput(null, prospect, analysis, deltas, backlog,
-                "Acme is a Series B fintech; recently raised $40M.", List.of("Prep")));
+                "Acme is a Series B fintech; recently raised $40M.", List.of("Prep"), null));
 
         assertThat(messenger.channel).isEqualTo("#test");
         assertThat(header(messenger.captured)).isEqualTo("Acme");
@@ -57,7 +57,7 @@ class BriefingCompositionTest {
     @Test
     void unanalyzableRunStillPostsAGap() {
         briefing.invoke(new BriefingInput(null, null, null, null, null, null,
-                List.of("Analyst", "Memory", "Backlog")));
+                List.of("Analyst", "Memory", "Backlog"), null));
 
         assertThat(header(messenger.captured)).isEqualTo("Unattributed call");
         assertThat(sections(messenger.captured)).contains("What could not be done");

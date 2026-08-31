@@ -126,7 +126,7 @@ public class Backlog extends Agent<BacklogInput, BacklogResult> {
                 *Problem:* %s
                 > %s
                 *Prospect:* %s — stage %s, deal health %s
-                *Contacts:* %s
+                *Contacts:* %s%s
                 *Business impact:* %s""".formatted(
                 orDash(request.interpretation()),
                 orDash(request.quote()),
@@ -134,7 +134,23 @@ public class Backlog extends Agent<BacklogInput, BacklogResult> {
                 orDash(prospect.getStage()),
                 orDash(prospect.getDealHealth()),
                 contacts,
+                crmLine(input.crm()),
                 orDash(input.analysis().summary()));
+    }
+
+    private String crmLine(io.lolae.api.crm.CrmContext crm) {
+        if (crm == null || crm.isEmpty()) {
+            return "";
+        }
+        List<String> parts = new ArrayList<>();
+        if (crm.contactName() != null && !crm.contactName().isBlank()) {
+            parts.add(crm.jobTitle() == null || crm.jobTitle().isBlank()
+                    ? crm.contactName() : crm.contactName() + " (" + crm.jobTitle() + ")");
+        }
+        if (crm.companyName() != null && !crm.companyName().isBlank()) {
+            parts.add(crm.companyName());
+        }
+        return parts.isEmpty() ? "" : "\n*CRM:* " + String.join(" · ", parts);
     }
 
     private String recurrenceComment(CallAnalysis.FeatureRequest request, BacklogInput input) {
