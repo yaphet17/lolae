@@ -28,6 +28,9 @@ public class Signal {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
+    @Column(name = "account_id", updatable = false)
+    private UUID accountId;
+
     @Column(name = "canonical_feature", nullable = false)
     private String canonicalFeature;
 
@@ -57,6 +60,15 @@ public class Signal {
 
     public UUID getId() {
         return id;
+    }
+
+    public UUID getAccountId() {
+        return accountId;
+    }
+
+    public Signal setAccountId(UUID accountId) {
+        this.accountId = accountId;
+        return this;
     }
 
     public String getCanonicalFeature() {

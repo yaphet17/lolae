@@ -8,8 +8,14 @@ import java.util.UUID;
 
 public interface SignalRepository extends JpaRepository<Signal, UUID> {
 
-    Optional<Signal> findByJiraKey(String jiraKey);
+    /** The account's signal for a ticket, for upserting demand (webhook null-account space below). */
+    Optional<Signal> findByAccountIdAndJiraKey(UUID accountId, String jiraKey);
 
-    /** Signals that have reached the threshold but were never announced — the Prep agent posts these once. */
+    Optional<Signal> findByAccountIdIsNullAndJiraKey(String jiraKey);
+
+    /** Every signal at/over the threshold not yet announced — the scheduled tick posts these once. */
     List<Signal> findByCountGreaterThanEqualAndPostedAtIsNull(int count);
+
+    /** The account's signals at/over the threshold not yet announced — the on-demand tick posts these. */
+    List<Signal> findByAccountIdAndCountGreaterThanEqualAndPostedAtIsNull(UUID accountId, int count);
 }

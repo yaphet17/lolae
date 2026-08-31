@@ -187,6 +187,14 @@ public class ProspectService {
         return prospects.findAllById(ids);
     }
 
+    /** Prep candidates within one account (the on-demand tick, scoped to the caller's account). */
+    @Transactional(readOnly = true)
+    public List<Prospect> prepCandidates(UUID accountId) {
+        return prepCandidates().stream()
+                .filter(p -> accountId != null && accountId.equals(p.getAccountId()))
+                .toList();
+    }
+
     /** Unresolved objections for a prospect — the prep brief's "still open" list. */
     @Transactional(readOnly = true)
     public List<Objection> openObjections(UUID prospectId) {
