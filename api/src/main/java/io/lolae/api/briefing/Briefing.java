@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static io.lolae.api.messaging.Markdown.bullets;
+import static io.lolae.api.messaging.Markdown.healthDot;
 import static io.lolae.api.messaging.Markdown.link;
 import static io.lolae.api.messaging.Markdown.orDash;
 
@@ -54,55 +55,50 @@ public class Briefing extends Agent<BriefingInput, MessageRef> {
         blocks.add(new Context(headerContext(prospect)));
 
         CallAnalysis analysis = input.analysis();
-        if (analysis != null && analysis.summary() != null && !analysis.summary().isBlank()) {
-            blocks.add(new Section("*What's new*\n" + analysis.summary()));
+        boolean hasSummary = analysis != null && analysis.summary() != null && !analysis.summary().isBlank();
+        if (hasSummary) {
+            blocks.add(new Divider());
+            blocks.add(new Section("✨ *What's new*\n" + analysis.summary()));
         }
 
-        String deltas = deltasSection(input.deltas());
-        if (deltas != null) {
-            blocks.add(new Section(deltas));
-        }
-
-        String research = researchSection(input.researchHighlights());
-        if (research != null) {
-            blocks.add(new Section(research));
-        }
-
-        String crm = crmSection(input.crm());
-        if (crm != null) {
-            blocks.add(new Section(crm));
-        }
-
-        String actionItems = actionItemsSection(analysis);
-        if (actionItems != null) {
-            blocks.add(new Section(actionItems));
-        }
-
-        String jira = jiraSection(input.backlog());
-        if (jira != null) {
-            blocks.add(new Section(jira));
+        List<Block> body = new ArrayList<>();
+        addSection(body, deltasSection(input.deltas()));
+        addSection(body, researchSection(input.researchHighlights()));
+        addSection(body, crmSection(input.crm()));
+        addSection(body, actionItemsSection(analysis));
+        addSection(body, jiraSection(input.backlog()));
+        if (!body.isEmpty()) {
+            blocks.add(new Divider());
+            blocks.addAll(body);
         }
 
         String nextSteps = nextStepsSection(analysis, input.deltas());
         if (nextSteps != null) {
+            blocks.add(new Divider());
             blocks.add(new Section(nextSteps));
         }
 
         if (!input.skippedSteps().isEmpty()) {
             blocks.add(new Divider());
-            blocks.add(new Section("*What could not be done*\n"
+            blocks.add(new Section("⚠️ *What could not be done*\n"
                     + bullets(input.skippedSteps().stream().map(s -> s + " step was skipped").toList())));
         }
 
         return new TeamMessage(fallback(title, prospect), blocks);
     }
 
+    private void addSection(List<Block> blocks, String markdown) {
+        if (markdown != null) {
+            blocks.add(new Section(markdown));
+        }
+    }
+
     private String headerContext(Prospect prospect) {
         if (prospect == null) {
             return "No prospect resolved for this run";
         }
-        return "Stage: %s  ·  Deal health: %s".formatted(
-                orDash(prospect.getStage()), orDash(prospect.getDealHealth()));
+        return "📍 Stage: *%s*   ·   %s Deal health: *%s*".formatted(
+                orDash(prospect.getStage()), healthDot(prospect.getDealHealth()), orDash(prospect.getDealHealth()));
     }
 
     private String deltasSection(Deltas deltas) {
@@ -111,21 +107,21 @@ public class Briefing extends Agent<BriefingInput, MessageRef> {
         }
         List<String> lines = new ArrayList<>();
         if (deltas.firstRun()) {
-            lines.add("First call with this prospect.");
+            lines.add("🌱 First call with this prospect.");
         }
-        addAll(lines, "New: ", deltas.objectionsRaised());
-        addAll(lines, "Resolved: ", deltas.objectionsResolved());
-        addAll(lines, "New commitment: ", deltas.commitmentsNew());
-        addAll(lines, "Carried commitment: ", deltas.commitmentsCarried());
+        addAll(lines, "⚠️ ", deltas.objectionsRaised());
+        addAll(lines, "✅ Resolved — ", deltas.objectionsResolved());
+        addAll(lines, "🤝 New commitment — ", deltas.commitmentsNew());
+        addAll(lines, "↪️ Carried — ", deltas.commitmentsCarried());
         if (deltas.stageFrom() != null && deltas.stageTo() != null
                 && !deltas.stageFrom().equals(deltas.stageTo())) {
-            lines.add("Stage: " + deltas.stageFrom() + " → " + deltas.stageTo());
+            lines.add("📈 Stage: " + deltas.stageFrom() + " → " + deltas.stageTo());
         }
-        return lines.isEmpty() ? null : "*Since last time*\n" + bullets(lines);
+        return lines.isEmpty() ? null : "🔄 *Since last time*\n" + bullets(lines);
     }
 
     private String researchSection(String highlights) {
-        return highlights == null || highlights.isBlank() ? null : "*Research*\n" + highlights;
+        return highlights == null || highlights.isBlank() ? null : "🔍 *Research*\n" + highlights;
     }
 
     private String crmSection(io.lolae.api.crm.CrmContext crm) {
@@ -140,7 +136,7 @@ public class Briefing extends Agent<BriefingInput, MessageRef> {
         if (crm.companyName() != null && !crm.companyName().isBlank()) {
             parts.add(crm.companyName());
         }
-        return parts.isEmpty() ? null : "*CRM*\n" + String.join(" · ", parts);
+        return parts.isEmpty() ? null : "👤 *CRM*\n" + String.join(" · ", parts);
     }
 
     private String actionItemsSection(CallAnalysis analysis) {
@@ -149,10 +145,10 @@ public class Briefing extends Agent<BriefingInput, MessageRef> {
         }
         List<String> lines = new ArrayList<>();
         for (CallAnalysis.ActionItem item : analysis.actionItems()) {
-            String due = item.dueHint() == null || item.dueHint().isBlank() ? "" : " (" + item.dueHint() + ")";
-            lines.add(orDash(item.owner()) + ": " + orDash(item.task()) + due);
+            String due = item.dueHint() == null || item.dueHint().isBlank() ? "" : "  _(" + item.dueHint() + ")_";
+            lines.add("*" + orDash(item.owner()) + "* — " + orDash(item.task()) + due);
         }
-        return "*Action items*\n" + bullets(lines);
+        return "✅ *Action items*\n" + bullets(lines);
     }
 
     private String jiraSection(BacklogResult backlog) {
@@ -169,7 +165,7 @@ public class Briefing extends Agent<BriefingInput, MessageRef> {
             String link = outcome.key() == null ? "" : link(outcome.key(), outcome.url());
             lines.add((link.isEmpty() ? verb : verb + " " + link) + " — " + outcome.feature());
         }
-        return "*Backlog*\n" + bullets(lines);
+        return "📋 *Backlog*\n" + bullets(lines);
     }
 
     private String nextStepsSection(CallAnalysis analysis, Deltas deltas) {
@@ -184,7 +180,7 @@ public class Briefing extends Agent<BriefingInput, MessageRef> {
                 lines.add("Follow through: " + orDash(item.task()));
             }
         }
-        return lines.isEmpty() ? null : "*Recommended next steps*\n" + bullets(lines);
+        return lines.isEmpty() ? null : "🚀 *Recommended next steps*\n" + bullets(lines);
     }
 
     private String fallback(String title, Prospect prospect) {
