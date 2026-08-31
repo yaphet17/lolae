@@ -27,7 +27,7 @@ class PrepBriefTest {
 
     private final CapturingMessenger messenger = new CapturingMessenger();
     private final Prep prep = new Prep(account -> messenger,
-            new PrepProperties("#prep", 3, "prep.tick", "prep.tick.sub"));
+            new PrepProperties("#prep", 3, "prep.tick", "prep.tick.sub", 12, 8));
 
     @Test
     void composesPrepBriefWithLedgerObjectionsAndTalkingPoints() {
@@ -57,6 +57,32 @@ class PrepBriefTest {
         assertThat(body).contains("Suggested talking points");
         assertThat(body).contains("Address the SECURITY objection");
         assertThat(messenger.captured.fallbackText()).contains("Acme");
+    }
+
+    @Test
+    void boundsAccumulatedMemoryFedIntoTheBrief() {
+        List<String> topics = new java.util.ArrayList<>();
+        List<FeatureInterest> interests = new java.util.ArrayList<>();
+        for (int i = 1; i <= 30; i++) {
+            topics.add("topic-" + i);
+            interests.add(new FeatureInterest("feature-" + i, "quote " + i, UUID.randomUUID()));
+        }
+        Prospect prospect = new Prospect().setName("Acme").setSlug("acme")
+                .setStage("follow-up").setDealHealth("PROMISING")
+                .setTopics(topics).setFeatureInterests(interests);
+
+        Prep bounded = new Prep(account -> messenger,
+                new PrepProperties("#prep", 3, "prep.tick", "prep.tick.sub", 5, 3));
+        bounded.invoke(new PrepInput(prospect, List.of(), List.of()));
+
+        String body = sections(messenger.captured);
+        // Only the newest 5 topics are shown, with an honest "5 of 30" marker.
+        assertThat(body).contains("recent topics (5 of 30)");
+        assertThat(body).contains("topic-30").doesNotContain("topic-25");
+        assertThat(body).contains("30 feature interest(s)");
+        // Only the newest 3 feature interests become talking points.
+        assertThat(body).contains("Update them on: feature-30");
+        assertThat(body).doesNotContain("Update them on: feature-27");
     }
 
     private String header(TeamMessage message) {

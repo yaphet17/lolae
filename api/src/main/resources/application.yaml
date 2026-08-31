@@ -47,6 +47,8 @@ lolae:
     signal-threshold: ${LOLAE_SIGNAL_THRESHOLD:3}
     topic: ${LOLAE_PREP_TOPIC:prep.tick}
     subscription: ${LOLAE_PREP_SUBSCRIPTION:prep.tick.sub}
+    max-topics: ${LOLAE_PREP_MAX_TOPICS:12}
+    max-feature-interests: ${LOLAE_PREP_MAX_FEATURE_INTERESTS:8}
   meet:
     provider: ${LOLAE_MEET_PROVIDER:noop}
     events-topic: ${LOLAE_MEET_EVENTS_TOPIC:meet.events}
