@@ -2,7 +2,6 @@ name: CI
 
 on:
   push:
-  # Manual override: deploy a single service (or both) on demand from the Actions tab.
   workflow_dispatch:
     inputs:
       deploy_target:
@@ -37,12 +36,9 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # Testcontainers uses the Docker daemon preinstalled on ubuntu runners.
       - name: Build and test
         run: ./gradlew --no-daemon build
 
-      # Publish the Gradle test + build reports even on failure, so a red run is
-      # inspectable from the Actions run summary without re-running locally.
       - name: Upload test reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -84,11 +80,7 @@ jobs:
 
   deploy:
     name: Deploy (Cloud Build)
-    # The Cloud Build trigger can deploy either service, so gate on api tests AND ui checks regardless
-    # of which one we roll out — both must stay green for a release.
     needs: [build, ui]
-    # Deploy only after tests pass, and only on main (production): a push to main, or a manual dispatch.
-    # PRs and pushes to dev run `build`/`ui` alone; this job is skipped.
     if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     permissions:
@@ -97,11 +89,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # full history so the push range can be diffed for the deploy target
+          fetch-depth: 0
 
-      # Decide which service(s) to roll out. A manual dispatch takes its target from the input; a push
-      # infers it from the changed paths — `api/` → api, `ui/` → ui, both or anything shared (infra,
-      # cloudbuild.yaml, workflows, docs) → all. The default stays safe: unclear cases deploy everything.
       - name: Determine deploy target
         id: target
         run: |
@@ -144,10 +133,6 @@ jobs:
           echo "Resolved deploy target: ${target}"
           echo "target=${target}" >> "$GITHUB_OUTPUT"
 
-      # Keyless auth: exchange the GitHub OIDC token for short-lived GCP creds by
-      # impersonating the lolae-gha-deployer SA. No service-account key is stored.
-      # The provider resource name and SA email come from `terraform output` —
-      # set them as repo variables (Settings → Secrets and variables → Actions → Variables).
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
         with:
@@ -158,8 +143,6 @@ jobs:
       - name: Set up gcloud
         uses: google-github-actions/setup-gcloud@v2
 
-      # Run the (now manual) lolae-deploy-main trigger for exactly this commit and
-      # wait for it to finish, so a failed build/deploy fails the pipeline.
       - name: Trigger Cloud Build deploy and wait
         env:
           DEPLOY_TARGET: ${{ steps.target.outputs.target }}

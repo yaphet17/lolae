@@ -20,11 +20,8 @@ spring:
     gcp:
       project-id: ${GCP_PROJECT_ID:lolae-506710}
       sql:
-        # The datasource URL is built by hand (Cloud SQL socket factory in prod, plain TCP locally).
         enabled: false
       firestore:
-        # firebase-admin drags google-cloud-firestore onto the classpath; its autoconfig would
-        # eagerly resolve credentials and fail wherever none are present (e.g. CI).
         enabled: false
 
 lolae:
@@ -36,9 +33,9 @@ lolae:
     token-encryption-key: ${LOLAE_TOKEN_ENCRYPTION_KEY:}
   dry-run: ${DRY_RUN:false}
   tickets:
-    provider: ${LOLAE_TICKETS_PROVIDER:log}       # jira | log
+    provider: ${LOLAE_TICKETS_PROVIDER:log}
   messenger:
-    provider: ${LOLAE_MESSENGER_PROVIDER:log}     # slack | log
+    provider: ${LOLAE_MESSENGER_PROVIDER:log}
   briefing:
     channel: ${LOLAE_BRIEFING_CHANNEL:#lolae-briefings}
   prep:
@@ -47,14 +44,14 @@ lolae:
     topic: ${LOLAE_PREP_TOPIC:prep.tick}
     subscription: ${LOLAE_PREP_SUBSCRIPTION:prep.tick.sub}
   meet:
-    provider: ${LOLAE_MEET_PROVIDER:noop}         # meet | noop
+    provider: ${LOLAE_MEET_PROVIDER:noop}
     events-topic: ${LOLAE_MEET_EVENTS_TOPIC:meet.events}
     events-subscription: ${LOLAE_MEET_EVENTS_SUBSCRIPTION:meet.events.sub}
-    notification-topic: ${LOLAE_MEET_NOTIFICATION_TOPIC:}   # full name, e.g. projects/<id>/topics/meet.events
+    notification-topic: ${LOLAE_MEET_NOTIFICATION_TOPIC:}
     oauth-client-id: ${LOLAE_MEET_OAUTH_CLIENT_ID:}
     oauth-client-secret: ${LOLAE_MEET_OAUTH_CLIENT_SECRET:}
-    redirect-uri: ${LOLAE_MEET_REDIRECT_URI:}       # https://<api-host>/v1/integrations/meet/callback
-    token-encryption-key: ${LOLAE_MEET_TOKEN_KEY:}  # base64 32-byte AES key
+    redirect-uri: ${LOLAE_MEET_REDIRECT_URI:}
+    token-encryption-key: ${LOLAE_MEET_TOKEN_KEY:}
     target-resource: ${LOLAE_MEET_TARGET_RESOURCE:}
     post-connect-redirect: ${LOLAE_MEET_POST_CONNECT_REDIRECT:/settings}
     meet-api-base-url: ${LOLAE_MEET_API_BASE_URL:https://meet.googleapis.com/v2}
@@ -62,7 +59,7 @@ lolae:
     subscription-ttl: ${LOLAE_MEET_SUBSCRIPTION_TTL:P7D}
     renewal-lead-time: ${LOLAE_MEET_RENEWAL_LEAD_TIME:P1D}
   ai:
-    provider: ${LOLAE_AI_PROVIDER:canned}         # vertex | canned
+    provider: ${LOLAE_AI_PROVIDER:canned}
     default-model: ${LOLAE_AI_MODEL:gemini-2.5-flash}
     agents:
       researcher:
@@ -72,7 +69,7 @@ lolae:
       location: ${VERTEX_LOCATION:us-central1}
       embedding-model: ${VERTEX_EMBEDDING_MODEL:text-embedding-005}
   ingestion:
-    webhook-token: ${LOLAE_WEBHOOK_TOKEN}         # no default on purpose — missing fails fast
+    webhook-token: ${LOLAE_WEBHOOK_TOKEN}
     bucket: ${LOLAE_TRANSCRIPT_BUCKET}
     topic: ${LOLAE_TRANSCRIPTS_TOPIC:transcripts.received}
   run:
