@@ -42,18 +42,21 @@ async function disconnect() {
 <template>
   <section class="card p-4">
     <div class="flex items-start justify-between gap-4">
-      <div>
-        <p class="text-sm font-medium">
-          Jira
-        </p>
-        <p class="text-xs text-muted">
-          <template v-if="status.connected">
-            Connected to {{ status.projectKey }} at {{ status.baseUrl }} — the Backlog agent files tickets here.
-          </template>
-          <template v-else>
-            Connect your Jira site so feature requests become groomed tickets in your project.
-          </template>
-        </p>
+      <div class="flex items-start gap-3">
+        <img src="/logos/jira.svg" alt="" class="h-9 w-9 shrink-0 object-contain">
+        <div>
+          <p class="text-sm font-medium">
+            Jira
+          </p>
+          <p class="text-xs text-muted">
+            <template v-if="status.connected">
+              Connected to {{ status.projectKey }} at {{ status.baseUrl }}. The Backlog agent files tickets here.
+            </template>
+            <template v-else>
+              Connect your Jira site so feature requests become groomed tickets in your project.
+            </template>
+          </p>
+        </div>
       </div>
       <div class="flex shrink-0 items-center gap-3">
         <CommonBadge

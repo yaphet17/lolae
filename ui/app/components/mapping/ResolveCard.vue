@@ -96,7 +96,7 @@ async function resolve() {
         </button>
       </div>
       <p v-else-if="search.trim()" class="text-xs text-muted">
-        No match — switch to “Create new”.
+        No match. Switch to “Create new”.
       </p>
     </div>
 

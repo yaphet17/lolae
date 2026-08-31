@@ -42,18 +42,21 @@ async function disconnect() {
 <template>
   <section class="card p-4">
     <div class="flex items-start justify-between gap-4">
-      <div>
-        <p class="text-sm font-medium">
-          Slack
-        </p>
-        <p class="text-xs text-muted">
-          <template v-if="status.connected">
-            Posting briefings and prep to {{ status.defaultChannel }}.
-          </template>
-          <template v-else>
-            Connect your Slack workspace so briefings and prep posts land in your channel.
-          </template>
-        </p>
+      <div class="flex items-start gap-3">
+        <img src="/logos/slack.svg" alt="" class="h-9 w-9 shrink-0 object-contain">
+        <div>
+          <p class="text-sm font-medium">
+            Slack
+          </p>
+          <p class="text-xs text-muted">
+            <template v-if="status.connected">
+              Posting briefings and prep to {{ status.defaultChannel }}.
+            </template>
+            <template v-else>
+              Connect your Slack workspace so briefings and prep posts land in your channel.
+            </template>
+          </p>
+        </div>
       </div>
       <div class="flex shrink-0 items-center gap-3">
         <CommonBadge

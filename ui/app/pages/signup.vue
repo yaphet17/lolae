@@ -29,7 +29,7 @@ function messageFor(e: unknown): string {
       return 'That email already has an account. Try signing in instead.'
     }
     if (e.code === 'auth/weak-password') {
-      return 'Password is too weak — use at least 6 characters.'
+      return 'Password is too weak. Use at least 6 characters.'
     }
     if (e.code === 'auth/invalid-email') {
       return 'That email address looks invalid.'
@@ -76,7 +76,7 @@ async function submit() {
           </li>
           <li class="flex items-center gap-3">
             <span class="grid h-6 w-6 flex-shrink-0 place-items-center rounded-full border border-white/25 text-xs font-bold text-white/60">3</span>
-            <span class="text-sm text-white/60">Take your next call — follow-up is handled</span>
+            <span class="text-sm text-white/60">Take your next call. Follow-up is handled</span>
           </li>
         </ul>
       </div>
@@ -131,7 +131,7 @@ async function submit() {
             <path d="M3 7l9 6 9-6" />
           </svg>
           <p class="text-xs leading-relaxed text-warning">
-            We'll send a verification link — confirm your email before your workspace opens.
+            We'll send a verification link. Confirm your email before your workspace opens.
           </p>
         </div>
 

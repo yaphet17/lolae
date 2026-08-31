@@ -20,7 +20,7 @@ const { data: runs, pending, error } = await useAsyncData<RunSummary[]>('runs', 
         Runs
       </h1>
       <p class="text-sm text-muted">
-        Every pipeline execution — proof of what the agents did.
+        Every pipeline execution. Proof of what the agents did.
       </p>
     </div>
 
