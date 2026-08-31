@@ -11,6 +11,7 @@ import io.lolae.api.backlog.DedupVerdict;
 import io.lolae.api.backlog.TicketIndexStore;
 import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessenger;
+import io.lolae.api.messaging.TeamMessengers;
 import io.lolae.api.prep.PrepService.PrepSummary;
 import io.lolae.api.run.RunSource;
 import io.lolae.api.run.RunService;
@@ -129,9 +130,15 @@ class CrossProspectSignalTest {
     @TestConfiguration
     static class CapturingMessengerConfig {
         @Bean
-        @Primary
         CapturingMessenger capturingMessenger() {
             return new CapturingMessenger();
+        }
+
+        // Override the resolver so every account (incl. the webhook null-account) posts to the capture.
+        @Bean
+        @Primary
+        TeamMessengers capturingMessengers(CapturingMessenger messenger) {
+            return accountId -> messenger;
         }
     }
 

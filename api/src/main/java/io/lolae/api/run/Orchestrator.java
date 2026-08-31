@@ -181,7 +181,8 @@ public class Orchestrator {
                 continue;
             }
             try {
-                signalService.recordDemand(outcome.key(), outcome.url(), outcome.feature(), prospect.getId());
+                signalService.recordDemand(run.getAccountId(), outcome.key(), outcome.url(),
+                        outcome.feature(), prospect.getId());
             } catch (Throwable t) {
                 log.warn("run={} agent=backlog signal recordDemand failed key={}: {}",
                         run.getId(), outcome.key(), t.toString());
