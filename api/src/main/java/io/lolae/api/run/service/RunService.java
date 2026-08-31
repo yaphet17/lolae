@@ -1,14 +1,12 @@
 package io.lolae.api.run.service;
 
-import io.lolae.api.run.domain.RunStatus;
-
-import io.lolae.api.run.domain.Run;
-import io.lolae.api.run.domain.RunRepository;
-import io.lolae.api.run.domain.RunSource;
-
 import io.lolae.api.common.exception.ResourceNotFoundException;
 import io.lolae.api.common.jpa.JsonMap;
 import io.lolae.api.common.observability.RunTrace;
+import io.lolae.api.run.domain.Run;
+import io.lolae.api.run.domain.RunRepository;
+import io.lolae.api.run.domain.RunSource;
+import io.lolae.api.run.domain.RunStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Limit;

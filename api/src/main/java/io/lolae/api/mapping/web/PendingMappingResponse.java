@@ -17,21 +17,13 @@ public record PendingMappingResponse(
 ) {
 
     public static PendingMappingResponse from(Run run) {
-        JsonMap context = run.getPendingContext();
+        JsonMap context = run.getPendingContext() == null ? new JsonMap() : run.getPendingContext();
         return new PendingMappingResponse(
                 run.getId(),
                 run.getMeetConferenceId(),
                 run.getOccurredAt(),
                 run.getCreatedAt(),
-                stringList(context, "attendeeDomains"),
-                stringList(context, "attendeeEmails"));
-    }
-
-    @SuppressWarnings("unchecked")
-    private static List<String> stringList(JsonMap context, String key) {
-        if (context == null || !(context.get(key) instanceof List<?> list)) {
-            return List.of();
-        }
-        return list.stream().map(String::valueOf).toList();
+                context.stringList("attendeeDomains"),
+                context.stringList("attendeeEmails"));
     }
 }

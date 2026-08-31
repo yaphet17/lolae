@@ -1,10 +1,9 @@
 package io.lolae.api.ingestion.service;
 
 import io.lolae.api.ingestion.domain.TranscriptHashing;
-
 import io.lolae.api.run.domain.Run;
-import io.lolae.api.run.service.RunService;
 import io.lolae.api.run.domain.RunSource;
+import io.lolae.api.run.service.RunService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;

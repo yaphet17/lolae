@@ -1,11 +1,9 @@
 package io.lolae.api.run.web;
 
-import io.lolae.api.run.domain.Run;
-
-import io.lolae.api.run.service.RunService;
-
 import io.lolae.api.identity.domain.CurrentPrincipal;
 import io.lolae.api.identity.service.IdentityService;
+import io.lolae.api.run.domain.Run;
+import io.lolae.api.run.service.RunService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;

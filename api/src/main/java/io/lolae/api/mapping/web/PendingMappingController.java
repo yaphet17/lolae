@@ -1,8 +1,8 @@
 package io.lolae.api.mapping.web;
 
-import io.lolae.api.mapping.service.PendingMappingService;
-
 import io.lolae.api.identity.domain.CurrentPrincipal;
+import io.lolae.api.mapping.service.PendingMappingService;
+import io.lolae.api.run.domain.Run;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,13 +25,17 @@ public class PendingMappingController {
 
     @GetMapping
     public List<PendingMappingResponse> list(CurrentPrincipal principal) {
-        return pendingMappingService.list(principal.accountId());
+        return pendingMappingService.list(principal.accountId()).stream()
+                .map(PendingMappingResponse::from)
+                .toList();
     }
 
     @PostMapping("/{runId}/resolve")
     public ResolveMappingResponse resolve(@PathVariable UUID runId,
                                           @RequestBody ResolveMappingRequest request,
                                           CurrentPrincipal principal) {
-        return pendingMappingService.resolve(runId, request, principal.accountId(), principal.userId());
+        Run bound = pendingMappingService.resolve(runId, request.getProspectId(),
+                request.getNewProspectName(), principal.accountId(), principal.userId());
+        return new ResolveMappingResponse(bound.getId(), bound.getProspectId(), bound.getStatus());
     }
 }

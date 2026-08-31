@@ -2,8 +2,8 @@ package io.lolae.api.research;
 
 import io.lolae.api.ai.Agent;
 import io.lolae.api.ai.AiProperties;
-import io.lolae.api.ai.LanguageModel;
 import io.lolae.api.ai.LanguageModel.Grounded;
+import io.lolae.api.ai.LanguageModel;
 import org.springframework.stereotype.Component;
 
 @Component

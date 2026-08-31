@@ -1,12 +1,7 @@
 package io.lolae.api.mapping.service;
 
-import io.lolae.api.mapping.web.PendingMappingResponse;
-import io.lolae.api.mapping.web.ResolveMappingRequest;
-import io.lolae.api.mapping.web.ResolveMappingResponse;
-
 import io.lolae.api.common.exception.BadRequestException;
 import io.lolae.api.common.exception.ResourceNotFoundException;
-import io.lolae.api.common.jpa.JsonMap;
 import io.lolae.api.ingestion.service.TranscriptEventPublisher;
 import io.lolae.api.prospect.domain.Prospect;
 import io.lolae.api.prospect.service.ProspectService;
@@ -38,48 +33,40 @@ public class PendingMappingService {
     }
 
     @Transactional(readOnly = true)
-    public List<PendingMappingResponse> list(UUID accountId) {
-        return runService.pendingMappings(accountId).stream().map(PendingMappingResponse::from).toList();
+    public List<Run> list(UUID accountId) {
+        return runService.pendingMappings(accountId);
     }
 
     @Transactional
-    public ResolveMappingResponse resolve(UUID runId, ResolveMappingRequest request, UUID accountId,
-                                          UUID resolvedByUserId) {
+    public Run resolve(UUID runId, UUID prospectId, String newProspectName, UUID accountId,
+                       UUID resolvedByUserId) {
         Run run = runService.getPendingMapping(runId, accountId);
-        List<String> domains = domainsOf(run.getPendingContext());
-        UUID prospectId = resolveProspect(request, domains, accountId, resolvedByUserId);
+        List<String> domains = run.getPendingContext() == null
+                ? List.of()
+                : run.getPendingContext().stringList("attendeeDomains");
+        UUID resolved = resolveProspect(prospectId, newProspectName, domains, accountId, resolvedByUserId);
 
-        Run bound = runService.bindProspect(runId, prospectId);
+        Run bound = runService.bindProspect(runId, resolved);
         publisher.publish(runId);
         log.info("pending-mapping run={} account={} resolved to prospect={} — pipeline resumed",
-                runId, accountId, prospectId);
-        return new ResolveMappingResponse(bound.getId(), prospectId, bound.getStatus());
+                runId, accountId, resolved);
+        return bound;
     }
 
-    private UUID resolveProspect(ResolveMappingRequest request, List<String> domains, UUID accountId,
-                                 UUID resolvedByUserId) {
-        boolean hasExisting = request.getProspectId() != null;
-        boolean hasNew = request.getNewProspectName() != null && !request.getNewProspectName().isBlank();
+    private UUID resolveProspect(UUID prospectId, String newProspectName, List<String> domains,
+                                 UUID accountId, UUID resolvedByUserId) {
+        boolean hasExisting = prospectId != null;
+        boolean hasNew = newProspectName != null && !newProspectName.isBlank();
         if (hasExisting == hasNew) {
             throw new BadRequestException("Provide exactly one of prospectId or newProspectName");
         }
         if (hasExisting) {
-            Prospect prospect = prospectService.find(request.getProspectId())
+            Prospect prospect = prospectService.find(prospectId)
                     .filter(p -> Objects.equals(accountId, p.getAccountId()))
-                    .orElseThrow(() -> new ResourceNotFoundException(
-                            "Prospect not found: " + request.getProspectId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Prospect not found: " + prospectId));
             prospectService.addDomains(prospect.getId(), domains);
             return prospect.getId();
         }
-        return prospectService.createForMapping(accountId, resolvedByUserId,
-                request.getNewProspectName(), domains).getId();
-    }
-
-    @SuppressWarnings("unchecked")
-    private List<String> domainsOf(JsonMap context) {
-        if (context == null || !(context.get("attendeeDomains") instanceof List<?> list)) {
-            return List.of();
-        }
-        return list.stream().map(String::valueOf).toList();
+        return prospectService.createForMapping(accountId, resolvedByUserId, newProspectName, domains).getId();
     }
 }

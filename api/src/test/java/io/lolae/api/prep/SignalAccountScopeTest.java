@@ -1,9 +1,8 @@
 package io.lolae.api.prep;
 
+import io.lolae.api.TestcontainersConfiguration;
 import io.lolae.api.prep.domain.SignalRepository;
 import io.lolae.api.prep.service.SignalService;
-
-import io.lolae.api.TestcontainersConfiguration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

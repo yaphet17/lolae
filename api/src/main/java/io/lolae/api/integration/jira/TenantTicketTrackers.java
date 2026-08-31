@@ -4,25 +4,21 @@ import io.lolae.api.backlog.LogTicketTracker;
 import io.lolae.api.backlog.SimulatedTicketTracker;
 import io.lolae.api.backlog.TicketTracker;
 import io.lolae.api.backlog.TicketTrackers;
+import io.lolae.api.integration.connection.AdapterCache;
 import io.lolae.api.integration.connection.Connection;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
-import java.time.Instant;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Component
 @ConditionalOnProperty(prefix = "lolae.tickets", name = "provider", havingValue = "jira")
 public class TenantTicketTrackers implements TicketTrackers {
 
-    private static final int MAX_CACHED = 1024;
-
     private final JiraConnectionService connections;
     private final TicketTracker fallback;
-    private final ConcurrentHashMap<String, Cached> cache = new ConcurrentHashMap<>();
+    private final AdapterCache<String, TicketTracker> cache = new AdapterCache<>(1024);
 
     public TenantTicketTrackers(JiraConnectionService connections, LogTicketTracker log) {
         this.connections = connections;
@@ -38,22 +34,9 @@ public class TenantTicketTrackers implements TicketTrackers {
         String key = accountId + ":" + userId;
         Optional<Connection> connection = connections.find(accountId, userId);
         if (connection.isEmpty()) {
-            cache.remove(key);
+            cache.evict(key);
             return fallback;
         }
-        Instant fingerprint = connection.get().getUpdatedAt();
-        Cached cached = cache.get(key);
-        if (cached != null && Objects.equals(cached.fingerprint(), fingerprint)) {
-            return cached.tracker();
-        }
-        TicketTracker tracker = new JiraTicketTracker(connections.toConfig(connection.get()));
-        if (cache.size() >= MAX_CACHED) {
-            cache.clear();
-        }
-        cache.put(key, new Cached(fingerprint, tracker));
-        return tracker;
-    }
-
-    private record Cached(Instant fingerprint, TicketTracker tracker) {
+        return cache.resolve(key, connection.get(), c -> new JiraTicketTracker(connections.toConfig(c)));
     }
 }

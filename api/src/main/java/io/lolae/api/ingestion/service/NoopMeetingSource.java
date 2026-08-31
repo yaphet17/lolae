@@ -1,7 +1,6 @@
 package io.lolae.api.ingestion.service;
 
 import io.lolae.api.ingestion.domain.MeetingSource;
-
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 

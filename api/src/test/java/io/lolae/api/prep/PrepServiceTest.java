@@ -1,12 +1,11 @@
 package io.lolae.api.prep;
 
-import io.lolae.api.prep.service.Prep;
-import io.lolae.api.prep.service.PrepService;
-import io.lolae.api.prep.service.SignalService;
-
 import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessenger;
+import io.lolae.api.prep.service.Prep;
 import io.lolae.api.prep.service.PrepService.PrepSummary;
+import io.lolae.api.prep.service.PrepService;
+import io.lolae.api.prep.service.SignalService;
 import io.lolae.api.prospect.domain.Prospect;
 import io.lolae.api.prospect.service.ProspectService;
 import org.junit.jupiter.api.Test;

@@ -2,14 +2,12 @@ package io.lolae.api.identity.service;
 
 import io.lolae.api.identity.domain.Account;
 import io.lolae.api.identity.domain.AccountMember;
-import io.lolae.api.identity.domain.AccountRole;
-
 import io.lolae.api.identity.domain.AccountMemberRepository;
 import io.lolae.api.identity.domain.AccountRepository;
+import io.lolae.api.identity.domain.AccountRole;
 import io.lolae.api.identity.domain.CurrentPrincipal;
 import io.lolae.api.identity.domain.User;
 import io.lolae.api.identity.domain.UserRepository;
-
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

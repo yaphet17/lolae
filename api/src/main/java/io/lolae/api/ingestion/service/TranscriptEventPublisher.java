@@ -1,8 +1,8 @@
 package io.lolae.api.ingestion.service;
 
-import io.lolae.api.ingestion.IngestionProperties;
 import com.google.cloud.spring.pubsub.core.PubSubTemplate;
 import io.lolae.api.common.exception.LolaeException;
+import io.lolae.api.ingestion.IngestionProperties;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 

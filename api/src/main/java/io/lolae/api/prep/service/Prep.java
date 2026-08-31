@@ -1,18 +1,17 @@
 package io.lolae.api.prep.service;
 
-import io.lolae.api.prep.PrepProperties;
-import io.lolae.api.prep.domain.PrepInput;
-
 import io.lolae.api.ai.Agent;
-import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessage.Block;
 import io.lolae.api.messaging.TeamMessage.Context;
 import io.lolae.api.messaging.TeamMessage.Divider;
 import io.lolae.api.messaging.TeamMessage.Header;
 import io.lolae.api.messaging.TeamMessage.Section;
-import io.lolae.api.messaging.TeamMessenger;
+import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessenger.MessageRef;
+import io.lolae.api.messaging.TeamMessenger;
 import io.lolae.api.messaging.TeamMessengers;
+import io.lolae.api.prep.PrepProperties;
+import io.lolae.api.prep.domain.PrepInput;
 import io.lolae.api.prospect.domain.Commitment;
 import io.lolae.api.prospect.domain.FeatureInterest;
 import io.lolae.api.prospect.domain.Objection;

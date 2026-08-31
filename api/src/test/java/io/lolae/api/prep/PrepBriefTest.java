@@ -1,15 +1,14 @@
 package io.lolae.api.prep;
 
-import io.lolae.api.prep.domain.PrepInput;
-import io.lolae.api.prep.service.Prep;
-
 import io.lolae.api.analysis.ObjectionType;
 import io.lolae.api.analysis.Party;
 import io.lolae.api.common.jpa.JsonMap;
-import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessage.Header;
 import io.lolae.api.messaging.TeamMessage.Section;
+import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessenger;
+import io.lolae.api.prep.domain.PrepInput;
+import io.lolae.api.prep.service.Prep;
 import io.lolae.api.prospect.domain.Commitment;
 import io.lolae.api.prospect.domain.CommitmentStatus;
 import io.lolae.api.prospect.domain.Contact;

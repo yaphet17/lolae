@@ -1,32 +1,33 @@
 package io.lolae.api.prospect.service;
 
-import io.lolae.api.prospect.domain.CommitmentStatus;
-import io.lolae.api.prospect.domain.Contact;
-import io.lolae.api.prospect.domain.FeatureInterest;
-import io.lolae.api.prospect.domain.ObjectionStatus;
-
-import io.lolae.api.prospect.domain.Commitment;
-import io.lolae.api.prospect.domain.CommitmentRepository;
-import io.lolae.api.prospect.domain.Deltas;
-import io.lolae.api.prospect.domain.MemoryResult;
-import io.lolae.api.prospect.domain.Objection;
-import io.lolae.api.prospect.domain.ObjectionRepository;
-import io.lolae.api.prospect.domain.Prospect;
-import io.lolae.api.prospect.domain.ProspectRepository;
-
 import io.lolae.api.analysis.CallAnalysis;
 import io.lolae.api.analysis.CallType;
 import io.lolae.api.analysis.Party;
 import io.lolae.api.common.jpa.JsonMap;
+import io.lolae.api.prospect.domain.Commitment;
+import io.lolae.api.prospect.domain.CommitmentRepository;
+import io.lolae.api.prospect.domain.CommitmentStatus;
+import io.lolae.api.prospect.domain.Contact;
+import io.lolae.api.prospect.domain.Deltas;
+import io.lolae.api.prospect.domain.FeatureInterest;
+import io.lolae.api.prospect.domain.MemoryResult;
+import io.lolae.api.prospect.domain.Objection;
+import io.lolae.api.prospect.domain.ObjectionRepository;
+import io.lolae.api.prospect.domain.ObjectionStatus;
+import io.lolae.api.prospect.domain.Prospect;
+import io.lolae.api.prospect.domain.ProspectRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -167,9 +168,13 @@ public class ProspectService {
 
     @Transactional(readOnly = true)
     public List<Prospect> prepCandidates(UUID accountId) {
-        return prepCandidates().stream()
-                .filter(p -> accountId != null && accountId.equals(p.getAccountId()))
-                .toList();
+        if (accountId == null) {
+            return List.of();
+        }
+        Set<UUID> ids = new LinkedHashSet<>(
+                objections.findDistinctProspectIdsByAccountAndStatus(accountId, ObjectionStatus.OPEN));
+        ids.addAll(commitments.findDistinctProspectIdsByAccountAndStatus(accountId, CommitmentStatus.OPEN));
+        return prospects.findAllById(ids);
     }
 
     @Transactional(readOnly = true)
@@ -179,18 +184,14 @@ public class ProspectService {
 
     @Transactional(readOnly = true)
     public List<Commitment> openCommitments(UUID prospectId) {
-        return commitments.findByProspectId(prospectId).stream()
-                .filter(c -> c.getStatus() == CommitmentStatus.OPEN)
-                .toList();
+        return commitments.findByProspectIdAndStatus(prospectId, CommitmentStatus.OPEN);
     }
 
     @Transactional(readOnly = true)
     public List<String> namesOf(List<UUID> ids) {
-        List<String> names = new ArrayList<>();
-        for (UUID id : ids) {
-            prospects.findById(id).ifPresent(p -> names.add(p.getName()));
-        }
-        return names;
+        Map<UUID, String> byId = new HashMap<>();
+        prospects.findAllById(ids).forEach(p -> byId.put(p.getId(), p.getName()));
+        return ids.stream().map(byId::get).filter(Objects::nonNull).toList();
     }
 
     @Transactional

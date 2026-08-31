@@ -1,13 +1,12 @@
 package io.lolae.api.run.service;
 
+import io.lolae.api.common.jpa.JsonMap;
 import io.lolae.api.run.domain.Action;
 import io.lolae.api.run.domain.ActionRepository;
 import io.lolae.api.run.domain.ActionStatus;
 import io.lolae.api.run.domain.ActionType;
 import io.lolae.api.run.domain.PipelineAgent;
 import io.lolae.api.run.domain.Run;
-
-import io.lolae.api.common.jpa.JsonMap;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;

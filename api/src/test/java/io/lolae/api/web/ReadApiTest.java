@@ -9,6 +9,7 @@ import io.lolae.api.analysis.CallType;
 import io.lolae.api.analysis.DealHealth;
 import io.lolae.api.analysis.ObjectionType;
 import io.lolae.api.analysis.Party;
+import io.lolae.api.identity.service.IdentityService;
 import io.lolae.api.run.domain.RunSource;
 import io.lolae.api.run.service.RunService;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,10 +55,10 @@ class ReadApiTest {
     private RunService runService;
 
     @Autowired
-    private io.lolae.api.identity.service.IdentityService identity;
+    private IdentityService identity;
 
-    private java.util.UUID accountId;
-    private java.util.UUID userId;
+    private UUID accountId;
+    private UUID userId;
 
     @BeforeEach
     void setUp() {

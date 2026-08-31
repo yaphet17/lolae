@@ -1,10 +1,8 @@
 package io.lolae.api.identity.web;
 
-import io.lolae.api.identity.domain.CurrentPrincipal;
-
-import io.lolae.api.identity.service.IdentityService;
-
 import com.google.firebase.auth.FirebaseToken;
+import io.lolae.api.identity.domain.CurrentPrincipal;
+import io.lolae.api.identity.service.IdentityService;
 import org.springframework.core.MethodParameter;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;

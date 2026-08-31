@@ -1,9 +1,5 @@
 package io.lolae.api.prep;
 
-import io.lolae.api.prep.domain.Signal;
-import io.lolae.api.prep.domain.SignalRepository;
-import io.lolae.api.prep.service.PrepService;
-
 import com.google.cloud.storage.BlobId;
 import com.google.cloud.storage.Storage;
 import io.lolae.api.TestcontainersConfiguration;
@@ -16,7 +12,10 @@ import io.lolae.api.backlog.TicketIndexStore;
 import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessenger;
 import io.lolae.api.messaging.TeamMessengers;
+import io.lolae.api.prep.domain.Signal;
+import io.lolae.api.prep.domain.SignalRepository;
 import io.lolae.api.prep.service.PrepService.PrepSummary;
+import io.lolae.api.prep.service.PrepService;
 import io.lolae.api.run.domain.RunSource;
 import io.lolae.api.run.service.RunService;
 import org.junit.jupiter.api.BeforeEach;

@@ -1,10 +1,9 @@
 package io.lolae.api.run;
 
+import io.lolae.api.TestcontainersConfiguration;
 import io.lolae.api.run.domain.Run;
 import io.lolae.api.run.domain.RunSource;
 import io.lolae.api.run.service.RunService;
-
-import io.lolae.api.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;

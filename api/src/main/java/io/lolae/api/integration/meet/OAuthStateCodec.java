@@ -4,14 +4,14 @@ import io.lolae.api.common.exception.BadRequestException;
 import io.lolae.api.common.exception.LolaeException;
 import org.springframework.stereotype.Component;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 
 /**
  * Signs the OAuth {@code state} so the callback is bound to the user who started the flow (CSRF).

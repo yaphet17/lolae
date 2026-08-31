@@ -1,12 +1,10 @@
 package io.lolae.api.prospect.web;
 
-import io.lolae.api.prospect.domain.Prospect;
-
-import io.lolae.api.prospect.service.ProspectService;
-
 import io.lolae.api.common.exception.ResourceNotFoundException;
 import io.lolae.api.identity.domain.CurrentPrincipal;
 import io.lolae.api.identity.service.IdentityService;
+import io.lolae.api.prospect.domain.Prospect;
+import io.lolae.api.prospect.service.ProspectService;
 import io.lolae.api.run.domain.Run;
 import io.lolae.api.run.service.RunService;
 import io.lolae.api.run.web.RunSummary;

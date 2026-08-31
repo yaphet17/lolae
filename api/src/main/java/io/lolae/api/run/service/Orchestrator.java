@@ -1,11 +1,5 @@
 package io.lolae.api.run.service;
 
-import io.lolae.api.run.domain.ActionStatus;
-import io.lolae.api.run.domain.ActionType;
-import io.lolae.api.run.domain.PipelineAgent;
-
-import io.lolae.api.run.domain.Run;
-
 import io.lolae.api.analysis.Analyst;
 import io.lolae.api.analysis.CallAnalysis;
 import io.lolae.api.backlog.Backlog;
@@ -18,16 +12,20 @@ import io.lolae.api.common.jpa.JsonMap;
 import io.lolae.api.ingestion.service.TranscriptStore;
 import io.lolae.api.messaging.TeamMessenger.MessageRef;
 import io.lolae.api.messaging.TeamMessengers;
+import io.lolae.api.prep.service.SignalService;
 import io.lolae.api.prospect.domain.Deltas;
-import io.lolae.api.prospect.service.MemoryAgent;
 import io.lolae.api.prospect.domain.MemoryInput;
 import io.lolae.api.prospect.domain.MemoryResult;
 import io.lolae.api.prospect.domain.Prospect;
+import io.lolae.api.prospect.service.MemoryAgent;
 import io.lolae.api.prospect.service.ProspectService;
-import io.lolae.api.prep.service.SignalService;
 import io.lolae.api.research.ResearchInput;
 import io.lolae.api.research.ResearchResult;
 import io.lolae.api.research.Researcher;
+import io.lolae.api.run.domain.ActionStatus;
+import io.lolae.api.run.domain.ActionType;
+import io.lolae.api.run.domain.PipelineAgent;
+import io.lolae.api.run.domain.Run;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;

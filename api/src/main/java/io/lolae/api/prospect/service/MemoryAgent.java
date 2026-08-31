@@ -1,9 +1,8 @@
 package io.lolae.api.prospect.service;
 
+import io.lolae.api.ai.Agent;
 import io.lolae.api.prospect.domain.MemoryInput;
 import io.lolae.api.prospect.domain.MemoryResult;
-
-import io.lolae.api.ai.Agent;
 import org.springframework.stereotype.Component;
 
 @Component

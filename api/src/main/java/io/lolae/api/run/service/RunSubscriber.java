@@ -1,11 +1,11 @@
 package io.lolae.api.run.service;
 
-import io.lolae.api.run.RunProperties;
 import com.google.cloud.spring.pubsub.core.PubSubTemplate;
 import com.google.cloud.spring.pubsub.support.BasicAcknowledgeablePubsubMessage;
 import io.lolae.api.common.config.PubSubProvisioner;
 import io.lolae.api.ingestion.IngestionProperties;
 import io.lolae.api.ingestion.service.TranscriptEventPublisher.TranscriptReceived;
+import io.lolae.api.run.RunProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;

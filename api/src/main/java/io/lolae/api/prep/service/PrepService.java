@@ -1,9 +1,8 @@
 package io.lolae.api.prep.service;
 
-import io.lolae.api.prep.domain.PrepInput;
-
 import io.lolae.api.common.exception.ResourceNotFoundException;
 import io.lolae.api.messaging.TeamMessenger.MessageRef;
+import io.lolae.api.prep.domain.PrepInput;
 import io.lolae.api.prep.service.SignalService.PostedSignal;
 import io.lolae.api.prospect.domain.Prospect;
 import io.lolae.api.prospect.service.ProspectService;

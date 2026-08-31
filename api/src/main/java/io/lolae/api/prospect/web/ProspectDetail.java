@@ -7,7 +7,6 @@ import io.lolae.api.prospect.domain.FeatureInterest;
 import io.lolae.api.prospect.domain.Objection;
 import io.lolae.api.prospect.domain.ObjectionStatus;
 import io.lolae.api.prospect.domain.Prospect;
-
 import io.lolae.api.run.web.RunSummary;
 
 import java.time.Instant;

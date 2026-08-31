@@ -1,11 +1,11 @@
 package io.lolae.api.integration.slack;
 
-import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessage.Block;
 import io.lolae.api.messaging.TeamMessage.Context;
 import io.lolae.api.messaging.TeamMessage.Divider;
 import io.lolae.api.messaging.TeamMessage.Header;
 import io.lolae.api.messaging.TeamMessage.Section;
+import io.lolae.api.messaging.TeamMessage;
 
 import java.util.ArrayList;
 import java.util.List;

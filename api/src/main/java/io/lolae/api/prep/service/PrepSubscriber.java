@@ -1,9 +1,9 @@
 package io.lolae.api.prep.service;
 
-import io.lolae.api.prep.PrepProperties;
 import com.google.cloud.spring.pubsub.core.PubSubTemplate;
 import com.google.cloud.spring.pubsub.support.BasicAcknowledgeablePubsubMessage;
 import io.lolae.api.common.config.PubSubProvisioner;
+import io.lolae.api.prep.PrepProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;

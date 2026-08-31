@@ -1,12 +1,11 @@
 package io.lolae.api.identity;
 
+import io.lolae.api.TestcontainersConfiguration;
 import io.lolae.api.identity.domain.AccountMemberRepository;
 import io.lolae.api.identity.domain.AccountRepository;
 import io.lolae.api.identity.domain.AccountRole;
 import io.lolae.api.identity.domain.CurrentPrincipal;
 import io.lolae.api.identity.service.IdentityService;
-
-import io.lolae.api.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;

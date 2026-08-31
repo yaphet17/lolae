@@ -1,17 +1,16 @@
 package io.lolae.api.prep.service;
 
-import io.lolae.api.prep.PrepProperties;
-import io.lolae.api.prep.domain.Signal;
-import io.lolae.api.prep.domain.SignalRepository;
-
 import io.lolae.api.messaging.Markdown;
-import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessage.Block;
 import io.lolae.api.messaging.TeamMessage.Context;
 import io.lolae.api.messaging.TeamMessage.Header;
 import io.lolae.api.messaging.TeamMessage.Section;
+import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessenger.MessageRef;
 import io.lolae.api.messaging.TeamMessengers;
+import io.lolae.api.prep.PrepProperties;
+import io.lolae.api.prep.domain.Signal;
+import io.lolae.api.prep.domain.SignalRepository;
 import io.lolae.api.prospect.service.ProspectService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

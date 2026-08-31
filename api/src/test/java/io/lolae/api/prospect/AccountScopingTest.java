@@ -1,13 +1,12 @@
 package io.lolae.api.prospect;
 
-import io.lolae.api.prospect.domain.Prospect;
-import io.lolae.api.prospect.service.ProspectService;
-
 import io.lolae.api.TestcontainersConfiguration;
 import io.lolae.api.common.exception.ResourceNotFoundException;
+import io.lolae.api.prospect.domain.Prospect;
+import io.lolae.api.prospect.service.ProspectService;
 import io.lolae.api.run.domain.Run;
-import io.lolae.api.run.service.RunService;
 import io.lolae.api.run.domain.RunSource;
+import io.lolae.api.run.service.RunService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;

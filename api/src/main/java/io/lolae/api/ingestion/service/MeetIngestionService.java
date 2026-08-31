@@ -1,11 +1,9 @@
 package io.lolae.api.ingestion.service;
 
-import io.lolae.api.ingestion.domain.TranscriptHashing;
-
-import io.lolae.api.ingestion.domain.MeetingSource;
-
 import io.lolae.api.common.jpa.JsonMap;
 import io.lolae.api.ingestion.domain.MeetingSource.FetchedTranscript;
+import io.lolae.api.ingestion.domain.MeetingSource;
+import io.lolae.api.ingestion.domain.TranscriptHashing;
 import io.lolae.api.prospect.domain.Prospect;
 import io.lolae.api.prospect.service.ProspectService;
 import io.lolae.api.run.domain.Run;

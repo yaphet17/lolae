@@ -1,10 +1,10 @@
 package io.lolae.api.ingestion.service;
 
-import io.lolae.api.ingestion.IngestionProperties;
 import com.google.cloud.storage.BlobId;
 import com.google.cloud.storage.BlobInfo;
 import com.google.cloud.storage.Storage;
 import io.lolae.api.common.exception.LolaeException;
+import io.lolae.api.ingestion.IngestionProperties;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;

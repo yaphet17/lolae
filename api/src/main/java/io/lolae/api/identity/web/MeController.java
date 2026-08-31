@@ -1,11 +1,9 @@
 package io.lolae.api.identity.web;
 
-import io.lolae.api.identity.domain.User;
-
 import io.lolae.api.identity.domain.AccountRole;
 import io.lolae.api.identity.domain.CurrentPrincipal;
+import io.lolae.api.identity.domain.User;
 import io.lolae.api.identity.service.IdentityService;
-
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -24,9 +22,10 @@ public class MeController {
 
     @GetMapping
     public MeResponse me(CurrentPrincipal principal) {
-        String email = identity.findUser(principal.userId()).map(User::getEmail).orElse(null);
-        String displayName = identity.findUser(principal.userId()).map(User::getDisplayName).orElse(null);
-        return new MeResponse(principal.userId(), principal.accountId(), principal.role(), email, displayName);
+        User user = identity.findUser(principal.userId()).orElse(null);
+        return new MeResponse(principal.userId(), principal.accountId(), principal.role(),
+                user == null ? null : user.getEmail(),
+                user == null ? null : user.getDisplayName());
     }
 
     public record MeResponse(UUID userId, UUID accountId, AccountRole role, String email, String displayName) {
