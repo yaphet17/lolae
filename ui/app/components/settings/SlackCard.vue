@@ -8,12 +8,16 @@ const status = ref<SlackStatus>({ connected: false, defaultChannel: null })
 const form = reactive({ botToken: '', defaultChannel: '' })
 const busy = ref(false)
 const error = ref('')
+// Gate the status-dependent UI until the first status load resolves, so the connect
+// form doesn't flash before we know the account is already connected.
+const loaded = ref(false)
 
 async function load() {
   const res = await $slackService.status()
   if (res.isSuccessResponse() && res.data) {
     status.value = res.data
   }
+  loaded.value = true
 }
 onMounted(load)
 
@@ -45,11 +49,22 @@ async function disconnect() {
       <div class="flex items-start gap-3">
         <img src="/logos/slack.svg" alt="" class="h-9 w-9 shrink-0 object-contain">
         <div>
-          <p class="text-sm font-medium">
+          <p class="flex items-center gap-1.5 text-sm font-medium">
             Slack
+            <CommonInfoTip label="How to create a Slack bot token">
+              <span class="mb-1 block font-semibold text-ink">Create a Slack bot token</span>
+              <ol class="list-decimal space-y-1 pl-4 text-muted">
+                <li>Create an app at <span class="font-medium text-ink">api.slack.com/apps</span> using “From scratch”.</li>
+                <li>Under <span class="font-medium text-ink">OAuth &amp; Permissions</span>, add the bot scopes <span class="font-medium text-ink">chat:write</span>, <span class="font-medium text-ink">chat:write.public</span>, and <span class="font-medium text-ink">channels:read</span>.</li>
+                <li>Install the app to your workspace and copy the <span class="font-medium text-ink">Bot User OAuth Token</span> (starts with <span class="font-medium text-ink">xoxb-</span>).</li>
+              </ol>
+            </CommonInfoTip>
           </p>
           <p class="text-xs text-muted">
-            <template v-if="status.connected">
+            <template v-if="!loaded">
+              Checking connection…
+            </template>
+            <template v-else-if="status.connected">
               Posting briefings and prep to {{ status.defaultChannel }}.
             </template>
             <template v-else>
@@ -58,7 +73,7 @@ async function disconnect() {
           </p>
         </div>
       </div>
-      <div class="flex shrink-0 items-center gap-3">
+      <div v-if="loaded" class="flex shrink-0 items-center gap-3">
         <CommonBadge
           :label="status.connected ? 'Connected' : 'Not configured'"
           :tone="status.connected ? 'positive' : 'neutral'"
@@ -74,7 +89,7 @@ async function disconnect() {
       </div>
     </div>
 
-    <form v-if="!status.connected" class="mt-4 grid gap-3 sm:grid-cols-2" @submit.prevent="connect">
+    <form v-if="loaded && !status.connected" class="mt-4 grid gap-3 sm:grid-cols-2" @submit.prevent="connect">
       <div>
         <label class="label" for="slack-token">Bot token</label>
         <input

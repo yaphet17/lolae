@@ -8,12 +8,16 @@ const status = ref<HubSpotStatus>({ connected: false, summaryProperty: 'lolae_su
 const form = reactive({ accessToken: '' })
 const busy = ref(false)
 const error = ref('')
+// Gate the status-dependent UI until the first status load resolves, so the connect
+// form doesn't flash before we know the account is already connected.
+const loaded = ref(false)
 
 async function load() {
   const res = await $hubspotService.status()
   if (res.isSuccessResponse() && res.data) {
     status.value = res.data
   }
+  loaded.value = true
 }
 onMounted(load)
 
@@ -47,26 +51,29 @@ async function disconnect() {
         <div>
           <p class="flex items-center gap-1.5 text-sm font-medium">
             HubSpot
-            <span
-              class="grid h-4 w-4 cursor-help place-items-center rounded-full bg-wash text-[10px] font-bold text-muted"
-              :title="`On connect, Lolae adds a “Lolae Summary” property (${status.summaryProperty}) to your HubSpot contacts and companies, then keeps it updated after each meeting — always with your approval.`"
-            >
-              i
-            </span>
+            <CommonInfoTip label="How the HubSpot connection works">
+              <span class="mb-1 block font-semibold text-ink">How it works</span>
+              On connect, Lolae adds a “Lolae Summary” property ({{ status.summaryProperty }}) to your
+              HubSpot contacts and companies, then keeps it updated after each meeting. Every change
+              waits for your approval.
+            </CommonInfoTip>
           </p>
           <p class="text-xs text-muted">
-            <template v-if="status.connected">
-              Connected. After each meeting Lolae proposes CRM updates for your review — nothing is written
+            <template v-if="!loaded">
+              Checking connection…
+            </template>
+            <template v-else-if="status.connected">
+              Connected. After each meeting Lolae proposes CRM updates for your review. Nothing is written
               to HubSpot until you approve it.
             </template>
             <template v-else>
               Connect HubSpot so Lolae can keep a “Lolae Summary” on your contacts and fill in missing
-              fields from meetings — every change waits for your approval.
+              fields from meetings. Every change waits for your approval.
             </template>
           </p>
         </div>
       </div>
-      <div class="flex shrink-0 items-center gap-3">
+      <div v-if="loaded" class="flex shrink-0 items-center gap-3">
         <CommonBadge
           :label="status.connected ? 'Connected' : 'Not configured'"
           :tone="status.connected ? 'positive' : 'neutral'"
@@ -82,7 +89,7 @@ async function disconnect() {
       </div>
     </div>
 
-    <form v-if="!status.connected" class="mt-4 space-y-3" @submit.prevent="connect">
+    <form v-if="loaded && !status.connected" class="mt-4 space-y-3" @submit.prevent="connect">
       <div>
         <label class="label" for="hubspot-token">Private App access token</label>
         <input

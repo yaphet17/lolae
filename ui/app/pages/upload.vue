@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { UploadAttendee } from '~/type/lolae'
+
 definePageMeta({ middleware: 'authenticated' })
 useHead({ title: 'Upload transcript' })
 
@@ -6,8 +8,18 @@ const { $uploadService } = useNuxtApp()
 
 const content = ref('')
 const occurredAt = ref('')
+const attendees = ref<UploadAttendee[]>([{ name: '', email: '' }])
 const submitting = ref(false)
 const error = ref('')
+
+function addAttendee() {
+  attendees.value.push({ name: '', email: '' })
+}
+
+function removeAttendee(index: number) {
+  attendees.value.splice(index, 1)
+  if (attendees.value.length === 0) addAttendee()
+}
 
 const fileInput = ref<HTMLInputElement | null>(null)
 const dragging = ref(false)
@@ -38,9 +50,13 @@ async function submit() {
     return
   }
   submitting.value = true
+  const cleanedAttendees = attendees.value
+    .map(a => ({ name: a.name?.trim() || undefined, email: a.email?.trim() || undefined }))
+    .filter(a => a.name || a.email)
   const res = await $uploadService.upload({
     content: content.value,
     occurredAt: occurredAt.value ? new Date(occurredAt.value).toISOString() : undefined,
+    attendees: cleanedAttendees.length ? cleanedAttendees : undefined,
   })
   submitting.value = false
   if (res.isSuccessResponse() && res.data) {
@@ -106,6 +122,42 @@ async function submit() {
       <div>
         <label class="label" for="content">Transcript</label>
         <textarea id="content" v-model="content" rows="12" class="input font-mono text-xs" placeholder="Rep: Thanks for the call…" />
+      </div>
+      <div>
+        <label class="label">Attendees (optional)</label>
+        <p class="mb-2 text-xs text-muted">
+          Add who was on the call — like the details a Google Meet call carries. Emails help match the right
+          CRM contact and prospect.
+        </p>
+        <div class="space-y-2">
+          <div v-for="(attendee, index) in attendees" :key="index" class="flex items-center gap-2">
+            <input
+              v-model="attendee.name"
+              type="text"
+              class="input flex-1"
+              placeholder="Name"
+            >
+            <input
+              v-model="attendee.email"
+              type="email"
+              class="input flex-1"
+              placeholder="name@company.com"
+            >
+            <button
+              type="button"
+              class="shrink-0 rounded-lg p-2 text-muted transition-colors hover:bg-canvas hover:text-danger"
+              aria-label="Remove attendee"
+              @click="removeAttendee(index)"
+            >
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <button type="button" class="mt-2 text-sm font-medium text-accent hover:underline" @click="addAttendee">
+          + Add attendee
+        </button>
       </div>
       <div>
         <label class="label" for="occurred">Call date (optional)</label>

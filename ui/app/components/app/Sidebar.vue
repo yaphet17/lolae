@@ -8,9 +8,9 @@ const { $mappingService, $crmService } = useNuxtApp()
 const nav = [
   { to: '/prospects', label: 'Prospects', icon: 'prospects' },
   { to: '/runs', label: 'Runs', icon: 'runs' },
-  { to: '/upload', label: 'Upload transcript', icon: 'upload' },
-  { to: '/pending-mapping', label: 'Pending mappings', icon: 'pending' },
-  { to: '/crm-review', label: 'CRM review', icon: 'crm' },
+  { to: '/upload', label: 'Upload Transcript', icon: 'upload' },
+  { to: '/pending-mapping', label: 'Pending Mappings', icon: 'pending' },
+  { to: '/crm-review', label: 'CRM Review', icon: 'crm' },
   { to: '/settings', label: 'Settings', icon: 'settings' },
 ] as const
 
@@ -56,7 +56,7 @@ async function signOut() {
 <template>
   <aside class="flex w-64 flex-shrink-0 flex-col border-r border-line bg-surface">
     <div class="px-6 pb-5 pt-6">
-      <AppLogo to="/prospects" size="md" />
+      <AppLogo to="/" size="md" />
     </div>
 
     <nav class="flex flex-col gap-1 px-3">
