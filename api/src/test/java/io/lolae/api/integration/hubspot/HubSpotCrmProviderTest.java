@@ -2,6 +2,8 @@ package io.lolae.api.integration.hubspot;
 
 import io.lolae.api.crm.CrmProvider.CrmObject;
 import io.lolae.api.crm.CrmProvider.CrmObjectType;
+import io.lolae.api.crm.CrmProvider.StageOption;
+import io.lolae.api.crm.domain.CrmTaskDraft;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
@@ -10,6 +12,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -92,6 +96,43 @@ class HubSpotCrmProviderTest {
                 .andRespond(withSuccess());
 
         provider.updateObject(CrmObjectType.CONTACT, "501", Map.of("lolae_summary", "Latest summary"));
+
+        server.verify();
+    }
+
+    @Test
+    void lifecycleStages_parsesVisibleOptionsInFunnelOrder() {
+        String body = """
+                {"name":"lifecyclestage","options":[
+                  {"value":"opportunity","label":"Opportunity","displayOrder":4},
+                  {"value":"lead","label":"Lead","displayOrder":1},
+                  {"value":"old","label":"Legacy","displayOrder":2,"hidden":true}]}
+                """;
+        server.expect(requestTo(BASE + "/crm/v3/properties/contacts/lifecyclestage"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(body, MediaType.APPLICATION_JSON));
+
+        List<StageOption> stages = provider.lifecycleStages(CrmObjectType.CONTACT);
+
+        assertThat(stages).extracting(StageOption::value).containsExactly("lead", "opportunity");
+        server.verify();
+    }
+
+    @Test
+    void createTask_postsSubjectDueOwnerAndContactAssociation() {
+        server.expect(requestTo(BASE + "/crm/v3/objects/tasks"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.properties.hs_task_subject").value("Send pricing deck"))
+                .andExpect(jsonPath("$.properties.hs_task_priority").value("HIGH"))
+                .andExpect(jsonPath("$.properties.hs_task_status").value("NOT_STARTED"))
+                .andExpect(jsonPath("$.properties.hubspot_owner_id").value("77"))
+                .andExpect(jsonPath("$.associations[0].to.id").value("501"))
+                .andExpect(jsonPath("$.associations[0].types[0].associationTypeId").value(204))
+                .andRespond(withSuccess());
+
+        provider.createTask(new CrmTaskDraft("Send pricing deck", null,
+                Instant.parse("2026-09-04T09:00:00Z"), CrmTaskDraft.Priority.HIGH, "77"),
+                CrmObjectType.CONTACT, "501");
 
         server.verify();
     }

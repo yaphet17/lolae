@@ -1,12 +1,14 @@
 package io.lolae.api.integration.hubspot;
 
 import io.lolae.api.crm.CrmProvider;
+import io.lolae.api.crm.domain.CrmTaskDraft;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,8 +21,13 @@ import java.util.Optional;
  */
 public class HubSpotCrmProvider implements CrmProvider {
 
-    private static final List<String> CONTACT_PROPS = List.of("email", "firstname", "lastname", "jobtitle", "company");
-    private static final List<String> COMPANY_PROPS = List.of("name", "domain");
+    private static final List<String> CONTACT_PROPS = List.of("email", "firstname", "lastname", "jobtitle",
+            "company", "lifecyclestage", "hubspot_owner_id");
+    private static final List<String> COMPANY_PROPS = List.of("name", "domain", "lifecyclestage", "hubspot_owner_id");
+
+    // HubSpot default (HUBSPOT_DEFINED) association type ids from a task to the object it belongs to.
+    private static final int TASK_TO_CONTACT = 204;
+    private static final int TASK_TO_COMPANY = 192;
 
     private final HubSpotConfig config;
     private final RestClient client;
@@ -96,11 +103,64 @@ public class HubSpotCrmProvider implements CrmProvider {
     }
 
     @Override
+    public List<StageOption> lifecycleStages(CrmObjectType objectType) {
+        JsonNode property = client.get()
+                .uri("/crm/v3/properties/{obj}/lifecyclestage", objectPath(objectType))
+                .retrieve()
+                .body(JsonNode.class);
+        List<StageOption> stages = new ArrayList<>();
+        if (property != null) {
+            for (JsonNode option : property.path("options")) {
+                if (option.path("hidden").asBoolean(false)) {
+                    continue;
+                }
+                String value = option.path("value").asString(null);
+                if (value != null) {
+                    stages.add(new StageOption(value, option.path("label").asString(value),
+                            option.path("displayOrder").asInt(Integer.MAX_VALUE)));
+                }
+            }
+        }
+        stages.sort(Comparator.comparingInt(StageOption::displayOrder));
+        return stages;
+    }
+
+    @Override
     public void updateObject(CrmObjectType objectType, String objectId, Map<String, String> properties) {
         client.patch()
                 .uri("/crm/v3/objects/{obj}/{id}", objectPath(objectType), objectId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("properties", properties))
+                .retrieve()
+                .toBodilessEntity();
+    }
+
+    @Override
+    public void createTask(CrmTaskDraft task, CrmObjectType associatedType, String associatedObjectId) {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("hs_task_subject", task.title());
+        properties.put("hs_task_status", "NOT_STARTED");
+        properties.put("hs_task_type", "TODO");
+        if (task.body() != null && !task.body().isBlank()) {
+            properties.put("hs_task_body", task.body());
+        }
+        if (task.priority() != null) {
+            properties.put("hs_task_priority", task.priority().name());
+        }
+        if (task.dueAt() != null) {
+            properties.put("hs_timestamp", task.dueAt().toEpochMilli());
+        }
+        if (task.ownerId() != null && !task.ownerId().isBlank()) {
+            properties.put("hubspot_owner_id", task.ownerId());
+        }
+        int typeId = associatedType == CrmObjectType.CONTACT ? TASK_TO_CONTACT : TASK_TO_COMPANY;
+        Map<String, Object> association = Map.of(
+                "to", Map.of("id", associatedObjectId),
+                "types", List.of(Map.of("associationCategory", "HUBSPOT_DEFINED", "associationTypeId", typeId)));
+        client.post()
+                .uri("/crm/v3/objects/tasks")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("properties", properties, "associations", List.of(association)))
                 .retrieve()
                 .toBodilessEntity();
     }
