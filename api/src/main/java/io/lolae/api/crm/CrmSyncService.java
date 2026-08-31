@@ -254,8 +254,6 @@ public class CrmSyncService {
                 prospectNames.add(normalize(c.name()));
             }
         }
-        // Attendee names supplied with a manual upload narrow the company to the right contact, the same way
-        // the transcript-derived contacts do — an upload need not rely on the Analyst naming the person.
         for (ProvidedContact c : run.getProvidedContacts()) {
             if (c.name() != null && !c.name().isBlank()) {
                 prospectNames.add(normalize(c.name()));

@@ -60,9 +60,6 @@ public class TranscriptService {
         List<ProvidedContact> contacts = sanitize(providedContacts);
         List<String> emails = emailsOf(contacts);
 
-        // Like a Meet call, an upload whose attendee domains already match a prospect binds to it up front —
-        // the domain match is trusted over the transcript name. An unknown domain simply falls through to the
-        // pipeline's name-based resolution (uploads never stall in pending-mapping).
         UUID prospectId = accountId == null ? null
                 : prospectService.resolveByDomain(accountId, domainsOf(emails))
                         .map(Prospect::getId).orElse(null);

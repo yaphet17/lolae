@@ -113,8 +113,6 @@ class CrmSyncServiceTest {
         provider.companyContacts = List.of(
                 new CrmObject(CrmObjectType.CONTACT, "700", "Sam Other", Map.of("email", "sam@acme.com")),
                 new CrmObject(CrmObjectType.CONTACT, "701", "Jane Doe", Map.of("email", "jane@acme.com")));
-        // The email did not resolve a contact directly and the Analyst named no contacts — only the uploaded
-        // attendee name is available to pick the person out of the company.
         Run run = new Run().setAccountId(ACCOUNT).setCreatedByUserId(USER).setContactEmails(List.of())
                 .setProvidedContacts(List.of(new io.lolae.api.run.domain.ProvidedContact("Jane Doe", "jane@acme.com")));
         Prospect prospect = new Prospect().setName("Acme").setContacts(List.of()).setDomains(List.of("acme.com"));
