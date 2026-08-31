@@ -1,5 +1,5 @@
 <template>
-  <div class="grid min-h-screen place-items-center bg-canvas px-4">
+  <div class="flex min-h-screen bg-canvas">
     <slot />
   </div>
 </template>

@@ -12,14 +12,28 @@ export default <Partial<Config>>{
   theme: {
     extend: {
       colors: {
-        // Lolae design tokens. Slate-forward, calm, read-mostly. One accent (indigo) for actions.
-        ink: '#0f172a',
-        muted: '#64748b',
-        line: '#e2e8f0',
+        // Lolae design tokens. Warm, calm, read-mostly. One accent (orange) for actions.
+        ink: '#201515',
+        muted: '#6f5f58',
+        line: '#ede3da',
         surface: '#ffffff',
-        canvas: '#f8fafc',
-        accent: '#4f46e5',
-        'accent-soft': '#eef2ff',
+        canvas: '#fffbf7',
+        wash: '#f6ede5',
+        accent: '#ff4a1e',
+        'accent-deep': '#e23d14',
+        'accent-soft': '#fff0ea',
+        // Semantic state colors, each with a soft wash for chips and badges.
+        success: '#1e7a4c',
+        'success-soft': '#e8f5ee',
+        warning: '#b45309',
+        'warning-soft': '#fbf0e1',
+        danger: '#c0330e',
+        'danger-soft': '#fceae3',
+      },
+      fontFamily: {
+        // Instrument Sans is the body face; Bricolage Grotesque carries display type and the logo.
+        sans: ['Instrument Sans', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Helvetica', 'Arial', 'sans-serif'],
+        display: ['Bricolage Grotesque', 'Avenir Next', 'ui-sans-serif', 'system-ui', 'Segoe UI', 'sans-serif'],
       },
     },
   },

@@ -99,7 +99,7 @@ async function disconnect() {
         <button type="submit" class="btn-primary" :disabled="busy">
           {{ busy ? 'Connecting…' : 'Connect Jira' }}
         </button>
-        <p v-if="error" class="text-sm text-rose-600">
+        <p v-if="error" class="text-sm text-danger">
           {{ error }}
         </p>
       </div>

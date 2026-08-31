@@ -16,7 +16,7 @@ const { data: runs, pending, error } = await useAsyncData<RunSummary[]>('runs', 
 <template>
   <div class="space-y-6">
     <div>
-      <h1 class="text-2xl font-semibold tracking-tight">
+      <h1 class="font-display text-3xl font-extrabold tracking-tight">
         Runs
       </h1>
       <p class="text-sm text-muted">
@@ -27,7 +27,7 @@ const { data: runs, pending, error } = await useAsyncData<RunSummary[]>('runs', 
     <p v-if="pending" class="text-sm text-muted">
       Loading…
     </p>
-    <p v-else-if="error" class="text-sm text-rose-600">
+    <p v-else-if="error" class="text-sm text-danger">
       {{ error.message }}
     </p>
     <CommonEmptyState
