@@ -1,6 +1,6 @@
 # Project
 
-Lolae API — autonomous post-meeting agent fleet for sales teams (hackathon MVP). The
+Lolae API — autonomous post-meeting agent fleet for sales teams. The
 requirements live in `../docs/SRS.md`, the north star in `../docs/USER_STORY.md`, and the
 phase-by-phase build order in `../docs/IMPLEMENTATION_PLAN.md` (source of truth for scope
 and decisions — keep it updated).
