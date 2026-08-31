@@ -104,6 +104,7 @@ and decisions — keep it updated).
 
 - Keep naming and style consistent with surrounding code. Avoid new dependencies when existing utilities solve the problem.
 - This is a blocking stack: controllers and services return plain values (or `ResponseEntity<T>`); never introduce reactive types.
+- `RestClient` adapters build their client with the static `RestClient.builder()` in the constructor — there is **no `RestClient.Builder` bean** in the context, so never inject one (the app won't start). To bind `MockRestServiceServer` in a test, add a package-private constructor taking a `RestClient.Builder` alongside the public no-arg one. A vendor adapter is `@ConditionalOnProperty(provider=…)`, off in the `test` profile, so wiring regressions don't surface in normal `@SpringBootTest` runs — guard them with an `ApplicationContextRunner` test that sets the provider property.
 - `RestClient` URIs: a value carrying its own `/` (a Google resource name like `subscriptions/{id}`) must be a **literal path segment** (`.uri(b -> b.path("/" + name).build())`), never a `{var}` placeholder — placeholder expansion percent-encodes the slash to `%2F` and the API 404s.
 - Layering (within each feature package):
   - Repositories do data access only. Prefer Spring Data derived query methods; use a `Specification` builder for queries whose predicates vary per request.
