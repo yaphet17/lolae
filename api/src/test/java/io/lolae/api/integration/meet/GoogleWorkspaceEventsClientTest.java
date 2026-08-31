@@ -3,6 +3,7 @@ package io.lolae.api.integration.meet;
 import io.lolae.api.integration.meet.WorkspaceEventsClient.SubscriptionAlreadyExistsException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -38,6 +39,20 @@ class GoogleWorkspaceEventsClientTest {
         builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
         client = new GoogleWorkspaceEventsClient(builder);
+    }
+
+    @Test
+    void bean_constructsWithoutARestClientBuilderBean() {
+        // The provider=meet adapter is inactive in the test profile, so the full context never wires it —
+        // this guards the production path: Spring must pick the no-arg constructor and not require a
+        // RestClient.Builder bean (which this app does not define — every adapter uses RestClient.builder()).
+        new ApplicationContextRunner()
+                .withPropertyValues("lolae.meet.provider=meet")
+                .withBean(GoogleWorkspaceEventsClient.class)
+                .run(context -> assertThat(context)
+                        .hasNotFailed()
+                        .hasSingleBean(GoogleWorkspaceEventsClient.class)
+                        .doesNotHaveBean(RestClient.Builder.class));
     }
 
     @Test

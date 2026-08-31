@@ -34,7 +34,11 @@ public class GoogleWorkspaceEventsClient implements WorkspaceEventsClient {
 
     private final RestClient client;
 
-    public GoogleWorkspaceEventsClient(RestClient.Builder builder) {
+    public GoogleWorkspaceEventsClient() {
+        this(RestClient.builder());
+    }
+
+    GoogleWorkspaceEventsClient(RestClient.Builder builder) {
         this.client = builder
                 .baseUrl(BASE_URL)
                 .defaultHeader("Accept", MediaType.APPLICATION_JSON_VALUE)
