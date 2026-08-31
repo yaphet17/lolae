@@ -44,29 +44,39 @@ and decisions — keep it updated).
     Block Kit via `RestClient` — **no** Slack SDK); `log` default. Agents build a vendor-neutral
     `TeamMessage` (a small sealed `Block` set); the Slack adapter renders it to Block Kit, the log
     adapter to text — Block Kit never leaks past the adapter
-  - **Multi-tenant Slack/Jira (Phase 8):** these two adapters are **per-tenant**, not global singletons.
-    Agents depend on resolver ports `TicketTrackers` (`backlog`) / `TeamMessengers` (`messaging`) and call
-    `forTenant(tenantId)`; `Tenant*` impls (`provider=jira`/`slack`) build+cache the adapter from that
-    tenant's stored `JiraConnection`/`SlackConnection` (`integration/*`, owner = GIP uid; API/bot token
-    encrypted at rest with `common/security/SecretCipher`, `lolae.security.token-encryption-key`), and the
-    `Log*` impls (default) return the always-present log adapter. A tenant with no connection resolves to a
-    **simulated** adapter (`Simulated{TicketTracker,TeamMessenger}` wrapping the log adapter, `simulated()`
-    always true) so the ledger stays truthful — degrade, never a real write, never fail. `run.tenant_id` is threaded through the pipeline (Backlog/Briefing
-    from the run; Prep from the prospect); uploads are stamped with the uploader, the webhook stays null.
-    There is **no** global `JiraProperties`/`SlackProperties` — credentials live only in the connection tables.
+  - **Multi-tenant Slack/Jira:** these two adapters are **per-owner**, not global singletons. Agents depend on
+    resolver ports `TicketTrackers` (`backlog`) / `TeamMessengers` (`messaging`): Jira is user-scoped, so
+    Backlog calls `forOwner(accountId, userId)`; Slack is account-scoped (shared by members), so Briefing/Prep
+    call `forAccount(accountId)`. `Tenant*` impls (`provider=jira`/`slack`) build+cache the adapter from the
+    owner's stored connection; the `Log*` impls (default) return the always-present log adapter. An owner with
+    no connection resolves to a **simulated** adapter (`Simulated{TicketTracker,TeamMessenger}` wrapping the log
+    adapter, `simulated()` always true) so the ledger stays truthful — degrade, never a real write, never fail.
+    The run carries `account_id` + `created_by_user_id`; Backlog/Briefing read them off the run, Prep off the
+    prospect. Uploads are stamped from the caller's `CurrentPrincipal`; the machine webhook stays null (no
+    account → invisible to every account's UI). There is **no** global `JiraProperties`/`SlackProperties` —
+    credentials live only in the connection store.
+  - **Generic connection store (`integration/connection`):** one `connections` table holds every external-
+    service connection so adding a connector needs no schema change. `ConnectionType` (`JIRA`, `SLACK`, `MEET`,
+    …) declares its `OwnerScope` (`ACCOUNT` shared vs `USER` private). `ConnectionService` is the single seam
+    that encrypts/decrypts secrets: non-secret settings live in `config` (JSONB), secrets in an encrypted
+    `credentials` blob (`SecretCipher`); `external_ref` (+ `external_ref_expire_at`) is the connector routing
+    key (e.g. a Meet subscription). Connector facades (`JiraConnectionService`, `SlackConnectionService`,
+    `MeetConnections`) map their own fields onto it. Uniqueness: one ACCOUNT connection per `(account, type)`,
+    one USER connection per `(account, user, type)`.
   - `MeetingSource` (`ingestion`) → `GoogleMeetMeetingSource` (`provider=meet`, `RestClient`); `noop` default.
-    **Multi-tenant SaaS** (per-user OAuth): each app user connects their own Google account — `MeetConnection`
-    (`integration/meet`) stores their encrypted refresh token (`TokenCipher`) + a Workspace Events subscription.
-    `fetch(subscriptionName, eventRef)` routes the event to the owning connection (tenant = GIP uid), mints that
-    user's token (`MeetCredentialProvider` + `GoogleOAuthClient`), and returns a `FetchedTranscript` carrying
-    `tenantId` + conference id + external attendee domains (from the meeting's **Calendar event**, minus the rep's
-    own domain — `AttendeeDomains.external`). `MeetIngestionService` resolves the prospect **within the tenant**
-    (`resolveByDomain(tenantId,…)`) and converges onto the run pipeline, or holds the run `PENDING_MAPPING` (never
-    guesses, FR-1.7). The connection lifecycle (`MeetConnectionService`: OAuth connect/callback/disconnect, create
-    subscription, clock-driven renewal FR-1.2) sits behind the `GoogleOAuthClient` + `WorkspaceEventsClient`
-    ports (google adapters gated on `provider=meet`; safe unconfigured defaults otherwise). Tenant scoping so
-    far covers the **Meet write-path only** (`runs`/`prospects.tenant_id`, V7); the read APIs (prospect/run
-    lists) are not yet tenant-scoped — a follow-up.
+    **Multi-tenant SaaS** (per-user OAuth): each member connects their own Google account. Meet is a USER-scoped
+    connection in the generic store (refresh token encrypted as its secret, the Workspace-Events subscription
+    name as `external_ref`, expiry as `external_ref_expire_at`). The OAuth `state` carries the caller's GIP uid,
+    which the callback (no session) resolves back to the internal account/user via `IdentityService`.
+    `fetch(subscriptionName, eventRef)` routes the event to the owning connection, mints that user's token
+    (`MeetCredentialProvider` + `GoogleOAuthClient`), and returns a `FetchedTranscript` carrying the
+    `accountId` + `createdByUserId` + conference id + external attendee domains (from the meeting's **Calendar
+    event**, minus the rep's own domain — `AttendeeDomains.external`). `MeetIngestionService` resolves the
+    prospect **within the account** (`resolveByDomain(accountId,…)`) and converges onto the run pipeline, or
+    holds the run `PENDING_MAPPING` (never guesses, FR-1.7). The connection lifecycle (`MeetConnectionService`:
+    OAuth connect/callback/disconnect, create subscription, clock-driven renewal FR-1.2) sits behind the
+    `GoogleOAuthClient` + `WorkspaceEventsClient` ports (google adapters gated on `provider=meet`; safe
+    unconfigured defaults otherwise).
   Adapters are selected saba-style with `@ConditionalOnProperty(prefix = "lolae.<port>",
   name = "provider", havingValue = "...", matchIfMissing = true on the log/noop one)`. Vendor
   adapters fail fast in their constructor when a required secret is blank (so a misconfigured live
@@ -112,7 +122,8 @@ and decisions — keep it updated).
 
 - Never trust the client; only the verified Google Identity Platform ID token identifies the user. The security filter verifies the bearer token with the Firebase Admin SDK (`FirebaseAuth.verifyIdToken`) — see the POC at `~/IdeaProjects/Personal/gip/springboot-gip` for the pattern (a `OncePerRequestFilter` that sets the `SecurityContext`). Auth is enforced at the controller layer; services receive the current user as a parameter.
 - **Email verification is a server-side gate, not just UX (Phase 8):** `GipAuthenticationFilter` rejects a verified token whose sign-in provider is `password` but whose email is unverified (`VerifiedEmailPolicy.accepts(emailVerified, signInProvider)`), so bypassing the browser flow does not grant access. Federated providers (Google) are accepted regardless — the provider already vouches for the address.
-- **Integration credentials are encrypted at rest:** Slack bot tokens and Jira API tokens go through `common/security/SecretCipher` (AES-256-GCM, `lolae.security.token-encryption-key`) before they hit the DB, and are never returned to the client (write-only; `status` endpoints omit them). `SecretCipher` and Meet's `integration/meet/TokenCipher` share the `common/security/AesGcm` crypto helper (one implementation) but keep **separate keys** — each concern loads its own from its own Secret Manager entry.
+- **Integration credentials are encrypted at rest:** every connection's secrets (Slack bot token, Jira API token, Meet OAuth refresh token) go through the generic `integration/connection/ConnectionService`, which serializes them and encrypts with `common/security/SecretCipher` (AES-256-GCM, `lolae.security.token-encryption-key`) before they hit the DB. Secrets are decrypted only inside `ConnectionService` and are **never** returned to the client (write-only; `status` endpoints expose `config` only). `SecretCipher` builds on the `common/security/AesGcm` helper.
+- **Identity & account scoping:** the internal identity is `identity/User` (`id` + external `auth_provider_id`, the GIP uid); an `Account` is the ownership/sharing boundary, with `account_members` the membership join (teammate invitations are a later phase). A user + personal account are provisioned just-in-time on first authenticated request. Controllers inject `CurrentPrincipal` (resolved by `CurrentPrincipalArgumentResolver` from the security context) and pass `accountId`/`userId` down — never the raw uid. Account-scoped data (`prospects`, `runs`, pending mappings) is filtered by `account_id` in the query (`findByIdAndAccountId` → 404 across accounts) and labelled with `created_by_user_id`; Jira/Meet connections are user-scoped, Slack account-scoped.
 - The transcript webhook (`POST /v1/transcripts`) authenticates machine callers with its own bearer token, not a user session.
 - Protected-resource lookups include the current scope in the query itself (derived `findByIdAnd...` returning `Optional`, throw not-found when empty) — never fetch by id and compare in Java.
 - Entities are always mapped to DTOs without sensitive fields before returning to the client.

@@ -40,7 +40,7 @@ async function submit() {
 <template>
   <div class="mx-auto max-w-2xl space-y-6">
     <div>
-      <h1 class="text-2xl font-semibold tracking-tight">
+      <h1 class="font-display text-3xl font-extrabold tracking-tight">
         Upload transcript
       </h1>
       <p class="text-sm text-muted">
@@ -61,7 +61,7 @@ async function submit() {
         <label class="label" for="occurred">Call date (optional)</label>
         <input id="occurred" v-model="occurredAt" type="datetime-local" class="input max-w-xs">
       </div>
-      <p v-if="error" class="text-sm text-rose-600">
+      <p v-if="error" class="text-sm text-danger">
         {{ error }}
       </p>
       <div class="flex justify-end">

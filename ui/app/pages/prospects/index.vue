@@ -23,7 +23,7 @@ watchDebounced(search, () => refresh(), { debounce: 250 })
   <div class="space-y-6">
     <div class="flex items-center justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-semibold tracking-tight">
+        <h1 class="font-display text-3xl font-extrabold tracking-tight">
           Prospects
         </h1>
         <p class="text-sm text-muted">
@@ -40,7 +40,7 @@ watchDebounced(search, () => refresh(), { debounce: 250 })
     <p v-if="pending" class="text-sm text-muted">
       Loading…
     </p>
-    <p v-else-if="error" class="text-sm text-rose-600">
+    <p v-else-if="error" class="text-sm text-danger">
       {{ error.message }}
     </p>
     <CommonEmptyState

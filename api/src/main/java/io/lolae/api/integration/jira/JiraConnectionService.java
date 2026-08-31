@@ -1,58 +1,67 @@
 package io.lolae.api.integration.jira;
 
-import io.lolae.api.common.security.SecretCipher;
+import io.lolae.api.common.jpa.JsonMap;
+import io.lolae.api.integration.connection.Connection;
+import io.lolae.api.integration.connection.ConnectionService;
+import io.lolae.api.integration.connection.ConnectionType;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
- * The per-tenant Jira connection lifecycle (multi-tenant SaaS): a user saves their site, credentials, and
- * default project; the API token is encrypted at rest. {@link #toConfig} decrypts a stored connection into
- * the {@link JiraConfig} the adapter runs on, so encryption lives only at this seam.
+ * The Jira connection lifecycle over the generic connection store. Jira is {@link ConnectionType#JIRA} —
+ * user-scoped: each member connects their own site and default project (non-secret {@code config}); the API
+ * token is a secret, encrypted at rest by {@link ConnectionService} and only ever decrypted in
+ * {@link #toConfig}. This facade maps Jira's fields onto the generic store so the store stays connector
+ * agnostic.
  */
 @Service
 public class JiraConnectionService {
 
     private static final String DEFAULT_ISSUE_TYPE = "Task";
 
-    private final JiraConnectionRepository connections;
-    private final SecretCipher cipher;
+    private final ConnectionService connections;
 
-    public JiraConnectionService(JiraConnectionRepository connections, SecretCipher cipher) {
+    public JiraConnectionService(ConnectionService connections) {
         this.connections = connections;
-        this.cipher = cipher;
     }
 
-    /** Creates or replaces the caller's Jira connection, encrypting the API token. */
-    @Transactional
-    public JiraConnection connect(String ownerId, String baseUrl, String email, String apiToken,
-                                  String projectKey, String defaultIssueType) {
-        JiraConnection connection = connections.findByOwnerId(ownerId)
-                .orElseGet(() -> new JiraConnection().setOwnerId(ownerId));
-        connection.setBaseUrl(baseUrl.strip())
-                .setEmail(email.strip())
-                .setApiToken(cipher.encrypt(apiToken.strip()))
-                .setProjectKey(projectKey.strip())
-                .setDefaultIssueType(defaultIssueType == null || defaultIssueType.isBlank()
+    /** Creates or replaces the member's Jira connection, encrypting the API token. */
+    public Connection connect(UUID accountId, UUID userId, String baseUrl, String email, String apiToken,
+                              String projectKey, String defaultIssueType) {
+        JsonMap config = new JsonMap()
+                .and("baseUrl", baseUrl.strip())
+                .and("email", email.strip())
+                .and("projectKey", projectKey.strip())
+                .and("defaultIssueType", defaultIssueType == null || defaultIssueType.isBlank()
                         ? DEFAULT_ISSUE_TYPE : defaultIssueType.strip());
-        return connections.save(connection);
+        return connections.upsertUserConnection(accountId, userId, userId, ConnectionType.JIRA, config,
+                Map.of("apiToken", apiToken.strip()));
     }
 
-    @Transactional(readOnly = true)
-    public Optional<JiraConnection> find(String ownerId) {
-        return connections.findByOwnerId(ownerId);
+    public Optional<Connection> find(UUID accountId, UUID userId) {
+        return connections.findUserConnection(accountId, userId, ConnectionType.JIRA);
     }
 
     /** Decrypts a stored connection into the settings the adapter runs on. */
-    public JiraConfig toConfig(JiraConnection connection) {
-        return new JiraConfig(connection.getBaseUrl(), connection.getEmail(),
-                cipher.decrypt(connection.getApiToken()), connection.getProjectKey(),
-                connection.getDefaultIssueType());
+    public JiraConfig toConfig(Connection connection) {
+        JsonMap config = connection.getConfig();
+        return new JiraConfig(
+                string(config, "baseUrl"),
+                string(config, "email"),
+                connections.secrets(connection).get("apiToken"),
+                string(config, "projectKey"),
+                string(config, "defaultIssueType"));
     }
 
-    @Transactional
-    public void disconnect(String ownerId) {
-        connections.findByOwnerId(ownerId).ifPresent(connections::delete);
+    public void disconnect(UUID accountId, UUID userId) {
+        connections.deleteUserConnection(accountId, userId, ConnectionType.JIRA);
+    }
+
+    private static String string(JsonMap config, String key) {
+        Object value = config == null ? null : config.get(key);
+        return value == null ? null : value.toString();
     }
 }

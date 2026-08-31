@@ -83,8 +83,8 @@ class FailurePathAuditTest {
         index.deleteAll(); // shared container — isolate from other tests' indexed tickets
         Mockito.when(storage.readAllBytes(any(BlobId.class)))
                 .thenReturn("transcript".getBytes(StandardCharsets.UTF_8));
-        Mockito.when(trackers.forTenant(any())).thenReturn(tickets);
-        Mockito.when(messengers.forTenant(any())).thenReturn(messenger);
+        Mockito.when(trackers.forOwner(any(), any())).thenReturn(tickets);
+        Mockito.when(messengers.forAccount(any())).thenReturn(messenger);
         // Healthy defaults for the ports; each test overrides the one it takes down.
         Mockito.when(tickets.simulated()).thenReturn(false);
         Mockito.when(tickets.search(any())).thenReturn(List.of());
@@ -137,7 +137,7 @@ class FailurePathAuditTest {
     }
 
     private UUID execute() {
-        UUID runId = runService.createPending(RunSource.WEBHOOK, null, hash(), "gs://b/audit.txt", null).getId();
+        UUID runId = runService.createPending(RunSource.WEBHOOK, null, null, hash(), "gs://b/audit.txt", null).getId();
         runService.execute(runId);
         return runId;
     }

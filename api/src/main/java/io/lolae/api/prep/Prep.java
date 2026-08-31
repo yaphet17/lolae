@@ -46,8 +46,8 @@ public class Prep extends Agent<PrepInput, MessageRef> {
 
     @Override
     protected MessageRef run(PrepInput input) {
-        // Multi-tenant: post to the prospect owner's connected Slack (or the log adapter when unconnected).
-        return messengers.forTenant(input.prospect().getTenantId()).post(properties.channel(), compose(input));
+        // Multi-tenant: post to the prospect's account Slack (or the log adapter when unconnected).
+        return messengers.forAccount(input.prospect().getAccountId()).post(properties.channel(), compose(input));
     }
 
     private TeamMessage compose(PrepInput input) {

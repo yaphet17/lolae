@@ -8,37 +8,41 @@
 
 html,
 body {
-  @apply bg-canvas text-ink antialiased;
-  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  @apply bg-canvas font-sans text-ink antialiased;
 }
 
 /* Small, reusable primitives kept here so components stay markup-light. */
 @layer components {
   .card {
-    @apply rounded-xl border border-line bg-surface shadow-sm;
+    @apply rounded-2xl border border-line bg-surface;
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .btn-primary {
-    @apply btn bg-accent text-white hover:bg-indigo-600;
+    @apply btn bg-accent text-white shadow-[0_8px_24px_rgba(255,74,30,0.25)] hover:bg-accent-deep;
   }
 
   .btn-ghost {
-    @apply btn border border-line bg-surface text-ink hover:bg-canvas;
+    @apply btn border-[1.5px] border-line bg-surface text-ink hover:bg-canvas;
   }
 
   .input {
-    @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft;
+    @apply w-full rounded-xl border-[1.5px] border-line bg-surface px-4 py-3 text-sm outline-none transition-colors placeholder:text-muted/70 focus:border-accent focus:ring-2 focus:ring-accent-soft;
   }
 
   .label {
-    @apply mb-1 block text-sm font-medium text-ink;
+    @apply mb-1.5 block text-sm font-semibold text-ink;
   }
 
   .link {
-    @apply text-accent underline-offset-2 hover:underline;
+    @apply font-semibold text-accent-deep underline-offset-2 hover:underline;
+  }
+
+  /* Eyebrow label — the small orange uppercase kicker used above section titles. */
+  .eyebrow {
+    @apply text-xs font-bold uppercase tracking-[0.14em] text-warning;
   }
 }

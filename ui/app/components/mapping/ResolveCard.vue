@@ -106,7 +106,7 @@ async function resolve() {
     </div>
 
     <div class="flex items-center justify-between gap-3">
-      <p v-if="errorMessage" class="text-xs text-rose-600">
+      <p v-if="errorMessage" class="text-xs text-danger">
         {{ errorMessage }}
       </p>
       <button class="btn-primary ml-auto" :disabled="!canResolve || submitting" @click="resolve">

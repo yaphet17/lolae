@@ -49,8 +49,8 @@ public class Briefing extends Agent<BriefingInput, MessageRef> {
     @Override
     protected MessageRef run(BriefingInput input) {
         TeamMessage message = compose(input);
-        // Multi-tenant: post to the run owner's connected Slack (or the log adapter when unconnected).
-        return messengers.forTenant(input.tenantId()).post(properties.channel(), message);
+        // Multi-tenant: post to the account's connected Slack (or the log adapter when unconnected).
+        return messengers.forAccount(input.accountId()).post(properties.channel(), message);
     }
 
     private TeamMessage compose(BriefingInput input) {

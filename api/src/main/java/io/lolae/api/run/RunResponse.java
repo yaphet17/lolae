@@ -10,13 +10,15 @@ public record RunResponse(
         RunStatus status,
         RunSource source,
         UUID prospectId,
+        UUID ownerUserId,
+        String ownerName,
         Instant occurredAt,
         Instant createdAt,
         Instant updatedAt,
         List<ActionResponse> actions
 ) {
 
-    public static RunResponse from(Run run) {
+    public static RunResponse from(Run run, String ownerName) {
         List<ActionResponse> actions = run.getActions().stream()
                 .map(ActionResponse::from)
                 .toList();
@@ -25,6 +27,8 @@ public record RunResponse(
                 run.getStatus(),
                 run.getSource(),
                 run.getProspectId(),
+                run.getCreatedByUserId(),
+                ownerName,
                 run.getOccurredAt(),
                 run.getCreatedAt(),
                 run.getUpdatedAt(),

@@ -2,6 +2,9 @@ package io.lolae.api.integration.meet;
 
 import io.lolae.api.common.exception.LolaeException;
 import io.lolae.api.common.exception.ResourceNotFoundException;
+import io.lolae.api.identity.CurrentPrincipal;
+import io.lolae.api.identity.IdentityService;
+import io.lolae.api.integration.connection.Connection;
 import io.lolae.api.integration.meet.GoogleOAuthClient.OAuthTokens;
 import io.lolae.api.integration.meet.WorkspaceEventsClient.Subscription;
 import org.slf4j.Logger;
@@ -15,44 +18,47 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * The per-user Google Meet connection lifecycle (US-1, US-2). Builds the OAuth consent URL, handles the
- * callback (exchange code → store the encrypted refresh token → create the Workspace Events subscription for
- * the user's meetings), renews subscriptions before expiry (FR-1.2), and disconnects. All Google calls go
- * through ports, so the whole lifecycle is testable without touching Google.
+ * The per-user Google Meet connection lifecycle (US-1, US-2) over the generic connection store. Builds the
+ * OAuth consent URL, handles the callback (exchange code → store the encrypted refresh token → create the
+ * Workspace Events subscription), renews subscriptions before expiry (FR-1.2), and disconnects. Meet is
+ * connected per member: the OAuth {@code state} carries the caller's Identity Platform uid, which the
+ * callback (no user session) resolves back to the internal account/user, so the connection is owned by that
+ * member. All Google calls go through ports, so the whole lifecycle is testable without touching Google.
  */
 @Service
 public class MeetConnectionService {
 
     private static final Logger log = LoggerFactory.getLogger(MeetConnectionService.class);
 
-    private final MeetConnectionRepository connections;
+    private final MeetConnections connections;
+    private final IdentityService identity;
     private final GoogleOAuthClient oauthClient;
     private final WorkspaceEventsClient workspaceEvents;
     private final MeetCredentialProvider credentialProvider;
-    private final TokenCipher tokenCipher;
     private final OAuthStateCodec stateCodec;
     private final MeetProperties properties;
     private final Clock clock;
 
-    public MeetConnectionService(MeetConnectionRepository connections, GoogleOAuthClient oauthClient,
-                                 WorkspaceEventsClient workspaceEvents, MeetCredentialProvider credentialProvider,
-                                 TokenCipher tokenCipher, OAuthStateCodec stateCodec, MeetProperties properties,
-                                 Clock clock) {
+    public MeetConnectionService(MeetConnections connections, IdentityService identity,
+                                 GoogleOAuthClient oauthClient, WorkspaceEventsClient workspaceEvents,
+                                 MeetCredentialProvider credentialProvider, OAuthStateCodec stateCodec,
+                                 MeetProperties properties, Clock clock) {
         this.connections = connections;
+        this.identity = identity;
         this.oauthClient = oauthClient;
         this.workspaceEvents = workspaceEvents;
         this.credentialProvider = credentialProvider;
-        this.tokenCipher = tokenCipher;
         this.stateCodec = stateCodec;
         this.properties = properties;
         this.clock = clock;
     }
 
     /** The Google consent URL to redirect the user to (offline access so we receive a refresh token). */
-    public String authorizeUrl(String ownerId) {
+    public String authorizeUrl(String authProviderId) {
         return UriComponentsBuilder.fromUriString(properties.authorizeUri())
                 .queryParam("client_id", properties.oauthClientId())
                 .queryParam("redirect_uri", properties.redirectUri())
@@ -61,7 +67,7 @@ public class MeetConnectionService {
                 .queryParam("access_type", "offline")
                 .queryParam("include_granted_scopes", "true")
                 .queryParam("prompt", "consent")
-                .queryParam("state", stateCodec.issue(ownerId))
+                .queryParam("state", stateCodec.issue(authProviderId))
                 .build()
                 .encode()
                 .toUriString();
@@ -80,88 +86,84 @@ public class MeetConnectionService {
     }
 
     /**
-     * Completes the OAuth callback: verify state, exchange the code, store the encrypted refresh token, and
-     * create the Workspace Events subscription. A subscription failure leaves the connection {@code DEGRADED}
-     * (tokens kept) rather than losing the consent.
+     * Completes the OAuth callback: verify state, resolve the connecting member, exchange the code, store the
+     * encrypted refresh token, and create the Workspace Events subscription. A subscription failure leaves
+     * the connection {@code DEGRADED} (tokens kept) rather than losing the consent.
      */
     @Transactional
-    public MeetConnection handleCallback(String code, String state) {
-        String ownerId = stateCodec.verify(state);
+    public Connection handleCallback(String code, String state) {
+        String authProviderId = stateCodec.verify(state);
+        CurrentPrincipal owner = identity.resolve(authProviderId, null, null);
         OAuthTokens tokens = oauthClient.exchangeCode(code);
-
-        MeetConnection connection = connections.findByOwnerId(ownerId)
-                .orElseGet(() -> new MeetConnection().setOwnerId(ownerId));
-        connection.setRefreshToken(tokenCipher.encrypt(tokens.refreshToken()))
-                .setGoogleEmail(tokens.email());
 
         Instant now = Instant.now(clock);
         try {
             String targetResource = resolveTargetResource(tokens.userId());
             Subscription subscription = workspaceEvents.create(tokens.accessToken(), targetResource,
                     properties.notificationTopic(), properties.subscriptionTtl(), now);
-            connection.setTargetResource(targetResource)
-                    .setSubscriptionName(subscription.name())
-                    .setSubscriptionExpireAt(subscription.expireTime())
-                    .setStatus(ConnectionStatus.ACTIVE);
-            log.info("meet connection owner={} subscription={} active", ownerId, subscription.name());
+            log.info("meet connection account={} subscription={} active", owner.accountId(), subscription.name());
+            return connections.saveActive(owner.accountId(), owner.userId(), tokens.refreshToken(),
+                    tokens.email(), targetResource, subscription.name(), subscription.expireTime());
         } catch (Throwable t) {
-            connection.setStatus(ConnectionStatus.DEGRADED);
-            log.warn("meet connection owner={} stored but subscription create failed: {}", ownerId, t.toString());
+            log.warn("meet connection account={} stored but subscription create failed: {}",
+                    owner.accountId(), t.toString());
+            return connections.saveDegraded(owner.accountId(), owner.userId(), tokens.refreshToken(),
+                    tokens.email());
         }
-        return connections.save(connection);
     }
 
     @Transactional
-    public void disconnect(String ownerId) {
-        MeetConnection connection = connections.findByOwnerId(ownerId)
+    public void disconnect(UUID accountId, UUID userId) {
+        Connection connection = connections.find(accountId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("No Meet connection for user"));
-        if (connection.getSubscriptionName() != null) {
+        String subscriptionName = MeetConnections.subscriptionName(connection);
+        if (subscriptionName != null) {
             try {
-                workspaceEvents.delete(credentialProvider.accessTokenFor(connection), connection.getSubscriptionName());
+                workspaceEvents.delete(credentialProvider.accessTokenFor(connection), subscriptionName);
             } catch (Throwable t) {
-                log.warn("meet connection owner={} subscription delete failed (removing anyway): {}",
-                        ownerId, t.toString());
+                log.warn("meet connection account={} subscription delete failed (removing anyway): {}",
+                        accountId, t.toString());
             }
         }
         connections.delete(connection);
-        log.info("meet connection owner={} disconnected", ownerId);
+        log.info("meet connection account={} disconnected", accountId);
     }
 
     @Transactional(readOnly = true)
-    public Optional<MeetConnection> find(String ownerId) {
-        return connections.findByOwnerId(ownerId);
+    public Optional<Connection> find(UUID accountId, UUID userId) {
+        return connections.find(accountId, userId);
     }
 
-    /** Resolves the connection that owns an inbound event's subscription (event → tenant routing). */
+    /** Resolves the connection that owns an inbound event's subscription (event → owner routing). */
     @Transactional(readOnly = true)
-    public Optional<MeetConnection> findBySubscription(String subscriptionName) {
-        return connections.findBySubscriptionName(subscriptionName);
+    public Optional<Connection> findBySubscription(String subscriptionName) {
+        return connections.findBySubscription(subscriptionName);
     }
 
     /** Renews every active subscription within the lead time of expiring at {@code now}; returns how many. */
     @Transactional
     public int renewExpiring(Instant now) {
         Instant threshold = now.plus(properties.renewalLeadTime());
-        List<MeetConnection> due = connections
-                .findByStatusAndSubscriptionExpireAtLessThanEqualOrderBySubscriptionExpireAtAsc(
-                        ConnectionStatus.ACTIVE, threshold);
+        List<Connection> due = connections.dueForRenewal(threshold);
         int renewed = 0;
-        for (MeetConnection connection : due) {
-            if (connection.getSubscriptionName() == null) {
+        for (Connection connection : due) {
+            String subscriptionName = MeetConnections.subscriptionName(connection);
+            if (subscriptionName == null) {
                 continue;
             }
             try {
                 String token = credentialProvider.accessTokenFor(connection);
                 Instant newExpiry = workspaceEvents.renew(
-                        token, connection.getSubscriptionName(), properties.subscriptionTtl(), now);
-                connection.setSubscriptionExpireAt(newExpiry);
+                        token, subscriptionName, properties.subscriptionTtl(), now);
+                connection.setExternalRefExpireAt(newExpiry);
                 connections.save(connection);
                 renewed++;
-                log.info("meet subscription renewed owner={} expires={}", connection.getOwnerId(), newExpiry);
+                log.info("meet subscription renewed account={} expires={}", connection.getAccountId(), newExpiry);
             } catch (Throwable t) {
-                connection.setStatus(ConnectionStatus.DEGRADED);
+                connection.setStatus(ConnectionStatus.DEGRADED.name());
                 connections.save(connection);
-                log.warn("meet subscription renewal failed owner={}: {}", connection.getOwnerId(), t.toString());
+                log.warn("meet subscription renewal failed account={}: {}",
+                        connection.getAccountId(), t.toString());
             }
         }
         return renewed;
@@ -175,8 +177,7 @@ public class MeetConnectionService {
     /**
      * The Workspace Events target for this user's Meet transcripts:
      * {@code //cloudidentity.googleapis.com/users/{id}}, where the id is the connected user's Cloud Identity
-     * id — the OpenID {@code sub} claim from the token exchange (no `me` alias exists, and no extra scope or
-     * call is needed since {@code openid} already yields it). Per-user, so it is derived at connect time
+     * id — the OpenID {@code sub} claim from the token exchange. Per-user, so it is derived at connect time
      * rather than configured. An explicit {@code lolae.meet.target-resource} overrides (single-tenant/
      * testing); if neither resolves, the caller degrades the connection.
      */

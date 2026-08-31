@@ -36,8 +36,11 @@ public class Run {
     @Column(name = "prospect_id")
     private UUID prospectId;
 
-    @Column(name = "tenant_id", updatable = false)
-    private String tenantId;
+    @Column(name = "account_id", updatable = false)
+    private UUID accountId;
+
+    @Column(name = "created_by_user_id", updatable = false)
+    private UUID createdByUserId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -96,12 +99,21 @@ public class Run {
         return this;
     }
 
-    public String getTenantId() {
-        return tenantId;
+    public UUID getAccountId() {
+        return accountId;
     }
 
-    public Run setTenantId(String tenantId) {
-        this.tenantId = tenantId;
+    public Run setAccountId(UUID accountId) {
+        this.accountId = accountId;
+        return this;
+    }
+
+    public UUID getCreatedByUserId() {
+        return createdByUserId;
+    }
+
+    public Run setCreatedByUserId(UUID createdByUserId) {
+        this.createdByUserId = createdByUserId;
         return this;
     }
 

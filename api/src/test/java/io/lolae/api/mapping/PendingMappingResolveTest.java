@@ -45,7 +45,9 @@ import static org.mockito.ArgumentMatchers.any;
 @SpringBootTest
 class PendingMappingResolveTest {
 
-    private static final String TENANT = "tenant-a";
+    // The Meet connection carries its owning account/user; the source stub supplies them directly.
+    private final UUID account = UUID.randomUUID();
+    private final UUID user = UUID.randomUUID();
 
     @MockitoBean
     private MeetingSource meetingSource;
@@ -84,11 +86,11 @@ class PendingMappingResolveTest {
         stubFetch(conference, "newco.example", "lee@newco.example");
         UUID runId = meetIngestionService.onTranscriptGenerated("subscriptions/a", "ref").orElseThrow();
         assertThat(runs.findById(runId).orElseThrow().getStatus()).isEqualTo(RunStatus.PENDING_MAPPING);
-        assertThat(pendingMappingService.list(TENANT)).anyMatch(m -> m.runId().equals(runId));
+        assertThat(pendingMappingService.list(account)).anyMatch(m -> m.runId().equals(runId));
 
         canned.enqueue(analysisFor("NewCo"));
         ResolveMappingResponse resolved = pendingMappingService.resolve(
-                runId, new ResolveMappingRequest().setNewProspectName("NewCo"), TENANT);
+                runId, new ResolveMappingRequest().setNewProspectName("NewCo"), account, user);
         assertThat(resolved.status()).isEqualTo(RunStatus.PENDING);
 
         runService.execute(runId);
@@ -99,10 +101,11 @@ class PendingMappingResolveTest {
 
         Prospect prospect = prospectService.find(resolved.prospectId()).orElseThrow();
         assertThat(prospect.getName()).isEqualTo("NewCo");
-        assertThat(prospect.getTenantId()).isEqualTo(TENANT);
+        assertThat(prospect.getAccountId()).isEqualTo(account);
+        assertThat(prospect.getCreatedByUserId()).isEqualTo(user);
         assertThat(prospect.getDomains()).contains("newco.example");
         assertThat(prospect.getStage()).isEqualTo("discovery");
-        assertThat(pendingMappingService.list(TENANT)).noneMatch(m -> m.runId().equals(runId));
+        assertThat(pendingMappingService.list(account)).noneMatch(m -> m.runId().equals(runId));
 
         // The learned domain now resolves a fresh call automatically — no second pending-mapping.
         String conference2 = "conf-" + UUID.randomUUID();
@@ -115,7 +118,7 @@ class PendingMappingResolveTest {
 
     private void stubFetch(String conferenceId, String domain, String email) {
         Mockito.when(meetingSource.fetch(any(), any())).thenReturn(Optional.of(new FetchedTranscript(
-                TENANT, conferenceId, "Meet transcript " + conferenceId, Set.of(domain),
+                account, user, conferenceId, "Meet transcript " + conferenceId, Set.of(domain),
                 List.of(email), Instant.now())));
     }
 

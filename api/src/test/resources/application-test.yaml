@@ -21,6 +21,9 @@ lolae:
   ingestion:
     webhook-token: test-token
     bucket: test-bucket
+  security:
+    # 32-byte AES key (base64) so the generic connection store can encrypt secrets in tests.
+    token-encryption-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
   meet:
     token-encryption-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
   pubsub:

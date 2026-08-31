@@ -36,14 +36,16 @@ public class TranscriptService {
     }
 
     /**
-     * Ingests a transcript for {@code tenantId} (the uploading user, so their run's actions route to their
-     * connected Jira/Slack; null for the machine webhook, which carries no user). Idempotent on the
-     * transcript hash (FR-1.6).
+     * Ingests a transcript for {@code accountId} (the uploading user's account, so the run is visible to
+     * that account's members and its actions route to their connected Jira/Slack; both null for the
+     * machine webhook, which carries no user). {@code createdByUserId} stamps the run's owner. Idempotent
+     * on the transcript hash within the account (FR-1.6).
      */
-    public UUID ingest(RunSource source, String tenantId, String content, Instant occurredAt) {
+    public UUID ingest(RunSource source, UUID accountId, UUID createdByUserId, String content,
+                       Instant occurredAt) {
         String hash = TranscriptHashing.sha256(content);
 
-        Optional<Run> existing = runService.findByTranscriptHashForTenant(tenantId, hash);
+        Optional<Run> existing = runService.findByTranscriptHashForAccount(accountId, hash);
         if (existing.isPresent()) {
             UUID runId = existing.get().getId();
             log.info("Duplicate transcript hash={} — returning existing run={} (FR-1.6)", hash, runId);
@@ -52,7 +54,7 @@ public class TranscriptService {
 
         String uri = transcriptStore.store(hash, content);
         Instant occurred = occurredAt != null ? occurredAt : Instant.now(clock);
-        Run run = runService.createPending(source, tenantId, hash, uri, occurred);
+        Run run = runService.createPending(source, accountId, createdByUserId, hash, uri, occurred);
         publisher.publish(run.getId());
         log.info("Accepted transcript hash={} run={} source={}", hash, run.getId(), source);
         return run.getId();

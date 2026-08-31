@@ -116,8 +116,9 @@ public class Orchestrator {
         try {
             // A Meet run (or a resolved pending-mapping) carries the prospect resolved by attendee domain;
             // bind the call to it rather than re-deriving one from the transcript name (FR-1.7).
-            MemoryResult result = memoryAgent.invoke(
-                    new MemoryInput(analysis, run.getId(), run.getOccurredAtOrCreated(), run.getProspectId()));
+            MemoryResult result = memoryAgent.invoke(new MemoryInput(analysis, run.getId(),
+                    run.getOccurredAtOrCreated(), run.getProspectId(),
+                    run.getAccountId(), run.getCreatedByUserId()));
             run.setProspectId(result.prospectId());
             run.setDeltas(toJsonMap(result.deltas()));
             ledger.record(run, PipelineAgent.MEMORY, ActionType.PROFILE_WRITE, ActionStatus.SUCCEEDED,
@@ -180,7 +181,8 @@ public class Orchestrator {
                 continue;
             }
             try {
-                signalService.recordDemand(outcome.key(), outcome.url(), outcome.feature(), prospect.getId());
+                signalService.recordDemand(run.getAccountId(), outcome.key(), outcome.url(),
+                        outcome.feature(), prospect.getId());
             } catch (Throwable t) {
                 log.warn("run={} agent=backlog signal recordDemand failed key={}: {}",
                         run.getId(), outcome.key(), t.toString());
@@ -197,9 +199,9 @@ public class Orchestrator {
             return null;
         }
         try {
-            BacklogResult result = backlog.invoke(new BacklogInput(run.getTenantId(), analysis, prospect,
-                    run.getOccurredAtOrCreated(), ledger.actionedFeatures(run)));
-            boolean simulated = trackers.forTenant(run.getTenantId()).simulated();
+            BacklogResult result = backlog.invoke(new BacklogInput(run.getAccountId(), run.getCreatedByUserId(),
+                    analysis, prospect, run.getOccurredAtOrCreated(), ledger.actionedFeatures(run)));
+            boolean simulated = trackers.forOwner(run.getAccountId(), run.getCreatedByUserId()).simulated();
             int created = 0;
             int commented = 0;
             for (BacklogResult.TicketOutcome outcome : result.outcomes()) {
@@ -243,11 +245,11 @@ public class Orchestrator {
         try {
             Deltas deltas = memory == null ? null : memory.deltas();
             String researchHighlights = research != null && research.identified() ? research.highlights() : null;
-            MessageRef ref = briefing.invoke(new BriefingInput(run.getTenantId(), prospect, analysis, deltas,
+            MessageRef ref = briefing.invoke(new BriefingInput(run.getAccountId(), prospect, analysis, deltas,
                     backlogResult, researchHighlights, skipped));
             ledger.record(run, PipelineAgent.BRIEFING, ActionType.SLACK_POST, ActionStatus.SUCCEEDED,
                     ref.ref(), JsonMap.of("channel", ref.channel()).and("url", ref.url()),
-                    messengers.forTenant(run.getTenantId()).simulated());
+                    messengers.forAccount(run.getAccountId()).simulated());
             log.info("run={} agent=briefing step=succeeded channel={}", run.getId(), ref.channel());
         } catch (Throwable t) {
             ledger.record(run, PipelineAgent.BRIEFING, ActionType.SLACK_POST, ActionStatus.SKIPPED,

@@ -3,8 +3,10 @@ package io.lolae.api.backlog;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
+import java.util.UUID;
+
 /**
- * Default {@link TicketTrackers}: every tenant resolves to the {@code log} adapter (DC-3, FR-5.3). Active
+ * Default {@link TicketTrackers}: every owner resolves to the {@code log} adapter (DC-3, FR-5.3). Active
  * unless a live tracker provider is selected ({@code lolae.tickets.provider=jira}); keeps local/dry-run
  * runs and tests off the network.
  */
@@ -19,7 +21,7 @@ public class LogTicketTrackers implements TicketTrackers {
     }
 
     @Override
-    public TicketTracker forTenant(String tenantId) {
+    public TicketTracker forOwner(UUID accountId, UUID userId) {
         return log;
     }
 }

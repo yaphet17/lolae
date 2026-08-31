@@ -48,48 +48,67 @@ async function submit() {
 </script>
 
 <template>
-  <div class="card w-full max-w-sm px-6 py-8">
-    <div class="mb-6 flex items-center gap-2">
-      <span class="grid h-8 w-8 place-items-center rounded-lg bg-accent text-sm font-bold text-white">L</span>
-      <span class="text-xl font-semibold tracking-tight">Lolae</span>
-    </div>
-    <h1 class="mb-1 text-lg font-semibold">
-      Sign in
-    </h1>
-    <p class="mb-6 text-sm text-muted">
-      Use your workspace account.
-    </p>
+  <div class="flex w-full">
+    <!-- Form side -->
+    <div class="flex w-full flex-col px-6 py-8 lg:w-[52%] lg:px-24">
+      <AppLogo to="/" size="sm" />
+      <div class="flex flex-1 flex-col justify-center py-10">
+        <div class="mx-auto w-full max-w-sm space-y-6">
+          <div class="space-y-2">
+            <h1 class="font-display text-3xl font-extrabold tracking-tight">
+              Welcome back
+            </h1>
+            <p class="text-sm text-muted">
+              Log in to see what your agents did while you were on calls.
+            </p>
+          </div>
 
-    <AuthGoogleButton label="Sign in with Google" @signed-in="navigateTo(redirectTarget())" @error="error = $event" />
+          <AuthGoogleButton label="Continue with Google" @signed-in="navigateTo(redirectTarget())" @error="error = $event" />
 
-    <div class="my-5 flex items-center gap-3 text-xs text-muted">
-      <span class="h-px flex-1 bg-line" />
-      or
-      <span class="h-px flex-1 bg-line" />
-    </div>
+          <div class="flex items-center gap-3 text-xs text-muted">
+            <span class="h-px flex-1 bg-line" />
+            or with email
+            <span class="h-px flex-1 bg-line" />
+          </div>
 
-    <form class="space-y-4" @submit.prevent="submit">
-      <div>
-        <label class="label" for="email">Email</label>
-        <input id="email" v-model="email" type="email" autocomplete="email" required class="input">
+          <form class="space-y-4" @submit.prevent="submit">
+            <div>
+              <label class="label" for="email">Work email</label>
+              <input id="email" v-model="email" type="email" autocomplete="email" required class="input" placeholder="you@company.com">
+            </div>
+            <div>
+              <label class="label" for="password">Password</label>
+              <input id="password" v-model="password" type="password" autocomplete="current-password" required class="input" placeholder="••••••••••">
+            </div>
+            <p v-if="error" class="text-sm text-danger">
+              {{ error }}
+            </p>
+            <button type="submit" class="btn-primary w-full" :disabled="submitting">
+              {{ submitting ? 'Logging in…' : 'Log in' }}
+            </button>
+          </form>
+
+          <p class="text-center text-sm text-muted">
+            New to Lolae?
+            <NuxtLink to="/signup" class="link">
+              Create an account
+            </NuxtLink>
+          </p>
+        </div>
       </div>
-      <div>
-        <label class="label" for="password">Password</label>
-        <input id="password" v-model="password" type="password" autocomplete="current-password" required class="input">
-      </div>
-      <p v-if="error" class="text-sm text-rose-600">
-        {{ error }}
-      </p>
-      <button type="submit" class="btn-primary w-full" :disabled="submitting">
-        {{ submitting ? 'Signing in…' : 'Sign in' }}
-      </button>
-    </form>
+    </div>
 
-    <p class="mt-6 text-center text-sm text-muted">
-      New to Lolae?
-      <NuxtLink to="/signup" class="font-medium text-accent hover:underline">
-        Create an account
-      </NuxtLink>
-    </p>
+    <!-- Brand side -->
+    <div class="relative m-5 hidden flex-1 overflow-hidden rounded-3xl bg-accent p-14 lg:flex lg:flex-col lg:justify-end">
+      <div class="pointer-events-none absolute -right-28 -top-28 h-96 w-96 rounded-full bg-white/15" />
+      <div class="relative space-y-3">
+        <h2 class="font-display text-4xl font-extrabold leading-tight tracking-tight text-white">
+          Every promise kept.<br>Every call on the record.
+        </h2>
+        <p class="text-white/85">
+          Your agent fleet works through follow-ups while you move to the next call.
+        </p>
+      </div>
+    </div>
   </div>
 </template>

@@ -98,7 +98,7 @@ onBeforeUnmount(() => clearInterval(timer))
     <p v-if="notice" class="mt-4 text-sm text-muted">
       {{ notice }}
     </p>
-    <p v-if="error" class="mt-4 text-sm text-rose-600">
+    <p v-if="error" class="mt-4 text-sm text-danger">
       {{ error }}
     </p>
 
