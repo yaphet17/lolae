@@ -35,11 +35,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 
-/**
- * FR-1.7 / US-3: a Meet run held in pending-mapping is resolved with one click — creating a new prospect
- * here — which binds the prospect (tenant-scoped), learns the attendee domain for next time (US-2), and
- * resumes the pipeline to completion.
- */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @SpringBootTest

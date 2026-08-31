@@ -9,11 +9,6 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * NFR-4: the Cloud Logging formatter emits one JSON line carrying the Cloud Logging {@code severity}
- * + {@code message} fields and the per-run MDC correlation ({@code run}/{@code agent}), so the agent
- * reasoning chain for one run is filterable. WARN maps to Cloud Logging's WARNING severity.
- */
 class GoogleCloudLoggingFormatterTest {
 
     private final GoogleCloudLoggingFormatter formatter = new GoogleCloudLoggingFormatter();

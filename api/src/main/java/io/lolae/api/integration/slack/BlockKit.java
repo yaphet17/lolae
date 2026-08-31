@@ -12,11 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-/**
- * Renders the vendor-neutral {@link TeamMessage} to Slack Block Kit JSON. Kept inside
- * {@code integration/slack} so Block Kit shape never leaks past the adapter (DC-2). Markdown links
- * ({@code [text](url)}) are rewritten to Slack's {@code <url|text>} mrkdwn form.
- */
 final class BlockKit {
 
     private static final int HEADER_MAX = 150;

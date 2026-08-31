@@ -18,7 +18,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** A cross-prospect signal (FR-6.3): the distinct prospects who have asked for one groomed ticket. */
 @Entity
 @Table(name = "signals")
 @EntityListeners(AuditingEntityListener.class)

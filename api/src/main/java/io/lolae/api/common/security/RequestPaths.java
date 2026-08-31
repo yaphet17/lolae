@@ -2,7 +2,7 @@ package io.lolae.api.common.security;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-/** Resolves the application-relative request path, tolerant of context path and of MockMvc. */
+/** Application-relative request path, tolerant of a context path and of MockMvc. */
 final class RequestPaths {
 
     private RequestPaths() {

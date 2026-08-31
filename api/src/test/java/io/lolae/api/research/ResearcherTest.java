@@ -9,11 +9,6 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * A2 Researcher (FR-3): grounding is mandatory, so only a grounded answer with sources enters the
- * profile (FR-3.1/3.2); an unidentifiable company (UNKNOWN, blank text, or no sources) is skipped, not
- * failed (FR-3.3). Runs on the canned grounded fixture — no Vertex/Search network.
- */
 class ResearcherTest {
 
     private final CannedLanguageModel canned = new CannedLanguageModel();
@@ -33,7 +28,7 @@ class ResearcherTest {
 
     @Test
     void answerWithoutSourcesIsNotIdentified() {
-        // Grounding is mandatory (FR-3.1): text with no sources is an ungrounded claim and must not enter.
+        // Grounding is mandatory: text with no sources is an ungrounded claim and must not enter.
         canned.enqueueGrounded("Acme is probably a startup.");
 
         ResearchResult result = researcher.invoke(new ResearchInput("Acme", List.of()));

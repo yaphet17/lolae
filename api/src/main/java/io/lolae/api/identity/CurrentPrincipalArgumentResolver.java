@@ -10,13 +10,6 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
-/**
- * Resolves a {@link CurrentPrincipal} handler argument from the security context, provisioning the
- * caller's identity on the way ({@link IdentityService}). The Identity Platform token
- * ({@link GipAuthenticationFilter}) supplies the uid, email and name. When user auth is disabled (local
- * demo / tests) there is no token, so the request resolves to a stable local-dev identity — which gets
- * its own user + account like any other, keeping the single-tenant demo path working.
- */
 @Component
 public class CurrentPrincipalArgumentResolver implements HandlerMethodArgumentResolver {
 
@@ -46,6 +39,7 @@ public class CurrentPrincipalArgumentResolver implements HandlerMethodArgumentRe
             // Non-Firebase authentication (e.g. tests injecting a principal): the name is the uid.
             return identity.resolve(authentication.getName(), null, null);
         }
+        // Auth disabled (local demo): resolve to a stable dev identity with its own user + account.
         return identity.resolve(DEV_AUTH_PROVIDER_ID, DEV_EMAIL, null);
     }
 

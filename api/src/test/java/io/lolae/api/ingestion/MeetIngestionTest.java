@@ -34,13 +34,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 
-/**
- * Phase 6 acceptance (FR-1.1/1.5/1.6/1.7), multi-tenant: a Meet transcript whose external attendee domain
- * is a known prospect of that tenant runs the full pipeline with no human action; an unknown domain is held
- * in pending-mapping rather than guessed (US-3); a domain known to a different tenant does not resolve
- * (isolation); a redelivered event for the same conference record is not reprocessed. Runs on the canned
- * model and mocked GCS/Pub/Sub, so no Google network is touched.
- */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @SpringBootTest

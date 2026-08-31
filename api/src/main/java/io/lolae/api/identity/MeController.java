@@ -6,11 +6,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
-/**
- * The signed-in user and their active account (US-7). The UI reads this to show who is logged in and
- * which account's data it is looking at, and to label account-scoped rows with their owner. No secrets
- * are exposed — only identity and account membership.
- */
 @RestController
 @RequestMapping("/v1/me")
 public class MeController {

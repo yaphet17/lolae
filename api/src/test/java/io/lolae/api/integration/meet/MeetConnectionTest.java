@@ -27,13 +27,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * The per-user Meet connection lifecycle (US-1, FR-1.2) over the generic connection store, exercised
- * end-to-end against mocked Google ports: the OAuth callback resolves the connecting member, stores an
- * encrypted refresh token and creates a subscription; a create failure degrades but keeps the connection;
- * renewal is clock-driven; disconnect deletes the subscription; refresh tokens are encrypted at rest and
- * the OAuth state is tamper-evident.
- */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @SpringBootTest

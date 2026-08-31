@@ -14,11 +14,6 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * The ownership and sharing boundary. Prospects, runs, pending mappings and account-scoped integrations
- * (e.g. Slack) belong to an account and are visible to every member of it. Each user owns a personal
- * account created at first login; teammate accounts (shared via invitation) are a later phase.
- */
 @Entity
 @Table(name = "accounts")
 @EntityListeners(AuditingEntityListener.class)

@@ -16,11 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Prospect read API (FR-7, US-7). User-facing — guarded by the Identity Platform filter and scoped to the
- * caller's account, so members see their account's prospects (and only those). Each prospect and run is
- * labelled with the member who created it.
- */
 @RestController
 @RequestMapping("/v1/prospects")
 public class ProspectController {
@@ -35,7 +30,6 @@ public class ProspectController {
         this.identity = identity;
     }
 
-    /** Prospect list, or autocomplete when {@code q} is supplied. */
     @GetMapping
     public List<ProspectSummary> list(CurrentPrincipal principal, @RequestParam(required = false) String q) {
         List<Prospect> prospects = prospectService.list(principal.accountId(), q);

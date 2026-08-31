@@ -7,7 +7,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
-/** Content-hash for transcript dedup (FR-1.6), shared by the webhook/upload and Meet ingestion paths. */
 public final class TranscriptHashing {
 
     private TranscriptHashing() {

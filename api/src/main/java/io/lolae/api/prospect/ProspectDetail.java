@@ -6,11 +6,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Full prospect view for the detail page (FR-7, US-7): the profile, grounded research (highlights +
- * sources, FR-3.2), the objection and commitment ledgers, and the engagement timeline of runs. No
- * transcript content is exposed (NFR-5).
- */
 public record ProspectDetail(
         UUID id,
         String name,

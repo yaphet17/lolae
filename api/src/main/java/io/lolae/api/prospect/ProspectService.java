@@ -17,12 +17,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Owns the prospect memory (FR-4): resolves the durable {@link Prospect} for a call, computes deltas
- * versus the prior profile (FR-4.2), then merges — never overwrites — the new call into it (FR-4.4).
- * Objection recurrence is keyed by {@link io.lolae.api.analysis.ObjectionType} in Phase 2; Phase 3
- * upgrades matching to embedding similarity.
- */
 @Service
 public class ProspectService {
 
@@ -37,28 +31,16 @@ public class ProspectService {
         this.commitments = commitments;
     }
 
-    /**
-     * Applies one analyzed call to the prospect's memory and returns the resolved prospect id plus the
-     * deltas. Requires a prospect name on the analysis (Meet attendee resolution is Phase 6); a blank
-     * name fails so the orchestrator records the Memory step skipped rather than guessing (US-3).
-     */
-    /** Loads a prospect by id for downstream agents (A4/A5) that need its slug, stage, and contacts. */
     @Transactional(readOnly = true)
     public Optional<Prospect> find(UUID id) {
         return prospects.findById(id);
     }
 
-    /** A prospect by id within an account — the account-scoped detail lookup (empty across accounts). */
     @Transactional(readOnly = true)
     public Optional<Prospect> find(UUID id, UUID accountId) {
         return prospects.findByIdAndAccountId(id, accountId);
     }
 
-    /**
-     * Resolves the account's prospect that owns any of the given attendee email domains (FR-1.7). Returns
-     * empty when none match — the Meet run is then held in pending-mapping rather than guessed (US-3).
-     * Scoped to {@code accountId} so a call from one customer never resolves onto another's prospect.
-     */
     @Transactional(readOnly = true)
     public Optional<Prospect> resolveByDomain(UUID accountId, Collection<String> domains) {
         for (String domain : normalizedDomains(domains)) {
@@ -70,10 +52,6 @@ public class ProspectService {
         return Optional.empty();
     }
 
-    /**
-     * Records email domains against a prospect so future calls from the same domain resolve automatically
-     * (US-2). Called when a pending-mapping is resolved; existing domains are kept (merge, never replace).
-     */
     @Transactional
     public void addDomains(UUID prospectId, Collection<String> domains) {
         Prospect prospect = prospects.findById(prospectId).orElseThrow(
@@ -89,11 +67,6 @@ public class ProspectService {
         prospects.save(prospect);
     }
 
-    /**
-     * Creates an account-scoped prospect for a resolved pending-mapping, seeding the attendee domains that
-     * will match it. Scoped to the account, so future calls from that domain resolve within the same
-     * account only; {@code createdByUserId} stamps who resolved it for the UI.
-     */
     @Transactional
     public Prospect createForMapping(UUID accountId, UUID createdByUserId, String name, Collection<String> domains) {
         return prospects.save(new Prospect()
@@ -132,7 +105,6 @@ public class ProspectService {
                 : prospects.findByAccountIdAndSlug(accountId, slug)).isPresent();
     }
 
-    /** Prospect list / autocomplete (FR-7): the account's prospects by name, or those matching {@code q}. */
     @Transactional(readOnly = true)
     public List<Prospect> list(UUID accountId, String q) {
         return q == null || q.isBlank()
@@ -140,23 +112,16 @@ public class ProspectService {
                 : prospects.findByAccountIdAndNameContainingIgnoreCaseOrderByNameAsc(accountId, q.trim());
     }
 
-    /** All objections for a prospect (any status) — the prospect-detail objection list. */
     @Transactional(readOnly = true)
     public List<Objection> objectionsFor(UUID prospectId) {
         return objections.findByProspectId(prospectId);
     }
 
-    /** All commitments for a prospect (any status) — the commitments-ledger view (US-4/US-7). */
     @Transactional(readOnly = true)
     public List<Commitment> commitmentsFor(UUID prospectId) {
         return commitments.findByProspectId(prospectId);
     }
 
-    /**
-     * Merges the Researcher's grounded findings into the profile (FR-3.2): stores the highlights and
-     * unions the source URLs onto {@code research_sources}, never overwriting prior research. Only
-     * sourced research is written (the Researcher returns not-identified when it has no sources).
-     */
     @Transactional
     public void attachResearch(UUID prospectId, String highlights, List<String> sources) {
         Prospect prospect = prospects.findById(prospectId).orElseThrow(
@@ -179,7 +144,6 @@ public class ProspectService {
         prospects.save(prospect);
     }
 
-    /** Prospects worth a prep brief (FR-6.2): those with an open commitment or an unresolved objection. */
     @Transactional(readOnly = true)
     public List<Prospect> prepCandidates() {
         Set<UUID> ids = new LinkedHashSet<>(objections.findDistinctProspectIdsByStatus(ObjectionStatus.OPEN));
@@ -187,7 +151,6 @@ public class ProspectService {
         return prospects.findAllById(ids);
     }
 
-    /** Prep candidates within one account (the on-demand tick, scoped to the caller's account). */
     @Transactional(readOnly = true)
     public List<Prospect> prepCandidates(UUID accountId) {
         return prepCandidates().stream()
@@ -195,13 +158,11 @@ public class ProspectService {
                 .toList();
     }
 
-    /** Unresolved objections for a prospect — the prep brief's "still open" list. */
     @Transactional(readOnly = true)
     public List<Objection> openObjections(UUID prospectId) {
         return objections.findByProspectIdAndStatus(prospectId, ObjectionStatus.OPEN);
     }
 
-    /** Open commitments for a prospect — the commitments-ledger view surfaced in prep briefs (US-4). */
     @Transactional(readOnly = true)
     public List<Commitment> openCommitments(UUID prospectId) {
         return commitments.findByProspectId(prospectId).stream()
@@ -209,7 +170,6 @@ public class ProspectService {
                 .toList();
     }
 
-    /** Display names for a set of prospect ids, in the given order, skipping any that no longer exist. */
     @Transactional(readOnly = true)
     public List<String> namesOf(List<UUID> ids) {
         List<String> names = new ArrayList<>();
@@ -219,20 +179,12 @@ public class ProspectService {
         return names;
     }
 
-    /**
-     * Applies one analyzed call to the prospect's memory. When {@code boundProspectId} is set the call is
-     * merged into that already-resolved prospect (a Meet call matched by domain, or a resolved
-     * pending-mapping, FR-1.7) rather than resolving one from the analysis name — the domain resolution is
-     * trusted over what the transcript happens to say. Otherwise the prospect is resolved by name within
-     * {@code accountId} (so one account never merges onto another's prospect), creating one stamped with
-     * {@code createdByUserId} on a miss; a blank name fails so the orchestrator records the Memory step
-     * skipped rather than guessing (US-3).
-     */
     @Transactional
     public MemoryResult applyCall(CallAnalysis analysis, UUID runId, Instant occurredAt, UUID boundProspectId,
                                   UUID accountId, UUID createdByUserId) {
         Prospect prospect;
         boolean firstRun;
+        // A pre-bound prospect (Meet domain match or resolved mapping) is trusted over the transcript name.
         if (boundProspectId != null) {
             prospect = prospects.findById(boundProspectId).orElseThrow(
                     () -> new IllegalStateException("Bound prospect not found: " + boundProspectId));

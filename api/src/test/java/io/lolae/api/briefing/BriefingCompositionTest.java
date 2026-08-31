@@ -18,12 +18,6 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * A5 composition (FR-5.2): the briefing is a deterministic vendor-neutral {@link TeamMessage}, so it is
- * unit-testable with no Spring context or network. Proves the header, deltas, action items, Jira links,
- * and — when a step was skipped — the "what could not be done" section (NFR-3), plus the graceful
- * unanalyzable-run briefing.
- */
 class BriefingCompositionTest {
 
     private final CapturingMessenger messenger = new CapturingMessenger();

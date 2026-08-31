@@ -12,11 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Run API (FR-1.5, US-7). User-facing endpoints — guarded by the Identity Platform filter and scoped to
- * the caller's account, so members see their account's runs (and only those). Each run is labelled with
- * the member who created it.
- */
 @RestController
 @RequestMapping("/v1/runs")
 public class RunController {
@@ -29,7 +24,6 @@ public class RunController {
         this.identity = identity;
     }
 
-    /** Recent runs for the run log, optionally scoped to one prospect. */
     @GetMapping
     public List<RunSummary> listRuns(CurrentPrincipal principal,
                                      @RequestParam(required = false) UUID prospectId,

@@ -10,8 +10,6 @@ import java.util.UUID;
 
 public interface RunRepository extends JpaRepository<Run, UUID> {
 
-    // Transcript-hash dedup (FR-1.6) is scoped to the account so two customers ingesting the same
-    // transcript get separate runs; the account-less machine webhook dedups within the null-account space.
     Optional<Run> findByAccountIdAndTranscriptHash(UUID accountId, String transcriptHash);
 
     Optional<Run> findByTranscriptHashAndAccountIdIsNull(String transcriptHash);
@@ -21,7 +19,6 @@ public interface RunRepository extends JpaRepository<Run, UUID> {
     @EntityGraph(attributePaths = "actions")
     Optional<Run> findWithActionsById(UUID id);
 
-    /** Account-scoped run detail (with its ledger); empty across accounts so ids can't be probed. */
     @EntityGraph(attributePaths = "actions")
     Optional<Run> findWithActionsByIdAndAccountId(UUID id, UUID accountId);
 

@@ -27,12 +27,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 
-/**
- * Phase 3 acceptance (FR-5.1): the first call files a Jira ticket for a feature request; a second call
- * with the same request finds it via the pgvector index, the model judges them the same, and A4
- * <b>comments</b> instead of creating a duplicate. Runs on the log tracker + canned model (deterministic
- * content-derived embeddings), so no Jira or Vertex network is touched.
- */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @SpringBootTest

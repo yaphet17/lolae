@@ -12,11 +12,6 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Turns a posted transcript into a run: hash for dedup (FR-1.6), store the raw text in GCS (D10),
- * create the run row, and publish the pipeline trigger. Re-posting an identical transcript returns
- * the existing run id without creating a second run or re-publishing.
- */
 @Service
 public class TranscriptService {
 
@@ -35,12 +30,6 @@ public class TranscriptService {
         this.clock = clock;
     }
 
-    /**
-     * Ingests a transcript for {@code accountId} (the uploading user's account, so the run is visible to
-     * that account's members and its actions route to their connected Jira/Slack; both null for the
-     * machine webhook, which carries no user). {@code createdByUserId} stamps the run's owner. Idempotent
-     * on the transcript hash within the account (FR-1.6).
-     */
     public UUID ingest(RunSource source, UUID accountId, UUID createdByUserId, String content,
                        Instant occurredAt) {
         String hash = TranscriptHashing.sha256(content);
@@ -48,7 +37,7 @@ public class TranscriptService {
         Optional<Run> existing = runService.findByTranscriptHashForAccount(accountId, hash);
         if (existing.isPresent()) {
             UUID runId = existing.get().getId();
-            log.info("Duplicate transcript hash={} — returning existing run={} (FR-1.6)", hash, runId);
+            log.info("Duplicate transcript hash={} — returning existing run={}", hash, runId);
             return runId;
         }
 

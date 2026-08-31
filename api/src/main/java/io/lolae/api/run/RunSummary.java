@@ -3,10 +3,6 @@ package io.lolae.api.run;
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * Compact run row for the run log list (US-7). No actions or transcript content (NFR-5). {@code ownerUserId}
- * / {@code ownerName} identify the account member whose call created the run, so the UI can show whose it is.
- */
 public record RunSummary(
         UUID id,
         RunStatus status,

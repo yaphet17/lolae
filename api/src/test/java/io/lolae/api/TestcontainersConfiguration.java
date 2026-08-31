@@ -9,11 +9,6 @@ import org.springframework.context.annotation.Bean;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
-/**
- * Test infrastructure: a pgvector-enabled Postgres via Testcontainers, and mocked GCS/Pub/Sub
- * boundaries so tests never reach a real Google Cloud project (the GCP autoconfigurations are
- * excluded in the {@code test} profile).
- */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
 

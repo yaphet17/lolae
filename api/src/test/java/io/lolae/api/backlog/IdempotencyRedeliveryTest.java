@@ -30,12 +30,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 
-/**
- * NFR-2: re-running the pipeline for an already-processed run performs zero new external side effects.
- * The action ledger is consulted before each side effect — A4 skips a feature already actioned in the
- * run and A5 posts at most one briefing — so a redelivered Pub/Sub message never double-files or
- * double-posts, even when the run is re-driven from a non-terminal state.
- */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @SpringBootTest

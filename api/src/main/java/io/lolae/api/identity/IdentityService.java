@@ -10,12 +10,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Owns the identity lifecycle: maps an external Identity Platform uid to an internal {@link User},
- * provisioning one just-in-time on first login together with a personal {@link Account} the user owns and
- * is a member of. This guarantees every authenticated caller resolves to a {@link CurrentPrincipal} with
- * an account to scope their data to — the invariant the rest of the app relies on.
- */
 @Service
 public class IdentityService {
 
@@ -29,11 +23,6 @@ public class IdentityService {
         this.members = members;
     }
 
-    /**
-     * Resolves the caller identified by {@code authProviderId} to a {@link CurrentPrincipal}, provisioning
-     * the user + personal account on first sight. {@code email}/{@code displayName} seed a new user's
-     * profile (and back-fill a blank one) but never overwrite an existing value.
-     */
     @Transactional
     public CurrentPrincipal resolve(String authProviderId, String email, String displayName) {
         User user = users.findByAuthProviderId(authProviderId)
@@ -101,16 +90,11 @@ public class IdentityService {
         return users.findById(userId);
     }
 
-    /** Display label for one user id (see {@link #displayNames}); null for a null or unknown id. */
     @Transactional(readOnly = true)
     public String displayName(UUID userId) {
         return userId == null ? null : users.findById(userId).map(IdentityService::displayLabel).orElse(null);
     }
 
-    /**
-     * Display labels for a set of user ids, for surfacing "whose prospect/run this is" in the UI. Prefers
-     * the display name, falls back to email; ids with no user (or null ids) are simply absent from the map.
-     */
     @Transactional(readOnly = true)
     public Map<UUID, String> displayNames(Collection<UUID> userIds) {
         Map<UUID, String> names = new HashMap<>();

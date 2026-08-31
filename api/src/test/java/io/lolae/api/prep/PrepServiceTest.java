@@ -13,11 +13,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/**
- * A6 skip-and-log (NFR-3): one prospect whose prep brief fails must not abort the tick — the remaining
- * prospects still get briefs and signals still post. Unit test with a real Prep agent over a messenger
- * that fails the first post; the collaborators are stubbed, so no Spring context or network.
- */
 class PrepServiceTest {
 
     @Test

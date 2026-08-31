@@ -9,10 +9,6 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Unit test: the Analyst delegates to the {@link LanguageModel} port using its configured model and
- * returns the structured analysis. No Spring context, no network.
- */
 class AnalystTest {
 
     @Test

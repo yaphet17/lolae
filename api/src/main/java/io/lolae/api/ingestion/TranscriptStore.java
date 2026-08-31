@@ -8,10 +8,6 @@ import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
 
-/**
- * Stores raw transcripts in GCS in every environment (D10). The object key is the content hash, so
- * the same transcript always lands at the same key; Postgres keeps only the URI + hash (SRS §7).
- */
 @Component
 public class TranscriptStore {
 
@@ -23,7 +19,6 @@ public class TranscriptStore {
         this.properties = properties;
     }
 
-    /** Writes the transcript and returns its {@code gs://} URI. */
     public String store(String transcriptHash, String content) {
         String objectName = properties.objectPrefix() + "/" + transcriptHash + ".txt";
         BlobId blobId = BlobId.of(properties.bucket(), objectName);
@@ -39,7 +34,6 @@ public class TranscriptStore {
         return "gs://" + properties.bucket() + "/" + objectName;
     }
 
-    /** Reads the transcript back for the pipeline (the async run only carries the URI, not the text). */
     public String fetch(String uri) {
         BlobId blobId = blobIdOf(uri);
         try {

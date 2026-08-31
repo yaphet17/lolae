@@ -40,13 +40,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 
-/**
- * NFR-3 failure-path audit: a forced Jira / Slack / Vertex(model) outage skips only the affected agent
- * step (recorded SKIPPED on the ledger — skip-and-log), the run still reaches COMPLETED, and the Slack
- * briefing reports the gap ("what could not be done"). This drives the failures through the real
- * {@link io.lolae.api.run.Orchestrator}, complementing {@code BriefingCompositionTest} (which unit-tests
- * the gap wording) and {@code IdempotencyRedeliveryTest} (NFR-2).
- */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @SpringBootTest

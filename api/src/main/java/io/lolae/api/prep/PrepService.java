@@ -12,12 +12,6 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Drives the Prep agent (A6). {@link #runTick()} is what the scheduled {@code prep.tick} (FR-6.1) and
- * the on-demand endpoint (FR-6.2) invoke: it posts a prep brief for every prospect with an expected
- * follow-up, then announces any newly-qualified cross-prospect signals (FR-6.3). Each brief is isolated
- * (skip-and-log, NFR-3) so one failing prospect never aborts the tick.
- */
 @Service
 public class PrepService {
 
@@ -33,13 +27,11 @@ public class PrepService {
         this.signals = signals;
     }
 
-    /** The scheduled, system-wide tick ({@code prep.tick}): fans out per-account (each brief/signal to its own). */
     public PrepSummary runTick() {
         int briefs = postBriefs(prospects.prepCandidates());
         return summarize(briefs, signals.postNewSignals());
     }
 
-    /** The on-demand tick for one account (FR-6.2): only that account's candidates and signals. */
     public PrepSummary runTick(UUID accountId) {
         int briefs = postBriefs(prospects.prepCandidates(accountId));
         return summarize(briefs, signals.postNewSignals(accountId));
@@ -60,10 +52,6 @@ public class PrepService {
         return new PrepSummary(briefs, posted.size());
     }
 
-    /**
-     * Posts a prep brief for one prospect on demand (FR-6.2), regardless of the eligibility filter. Scoped
-     * to {@code accountId} so a member can only run prep for their own account's prospect.
-     */
     public MessageRef runForProspect(UUID prospectId, UUID accountId) {
         Prospect prospect = prospects.find(prospectId, accountId)
                 .orElseThrow(() -> new ResourceNotFoundException("Prospect not found: " + prospectId));
@@ -86,7 +74,6 @@ public class PrepService {
                 prospects.openCommitments(prospect.getId()));
     }
 
-    /** What a prep tick did: how many prep briefs and how many cross-prospect signals were posted. */
     public record PrepSummary(int briefs, int signals) {
     }
 }

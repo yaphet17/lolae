@@ -16,11 +16,6 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * Membership of a {@link User} in an {@link Account}, with the member's {@link AccountRole}. The
- * (account, user) pair is the primary key — a user appears once per account. This is the seam that
- * teammate invitations will populate; today a personal account has exactly one OWNER member.
- */
 @Entity
 @Table(name = "account_members")
 @IdClass(AccountMember.Key.class)
@@ -74,7 +69,6 @@ public class AccountMember {
         return createdAt;
     }
 
-    /** Composite primary key for {@link AccountMember}. */
     public static class Key implements Serializable {
 
         private UUID accountId;

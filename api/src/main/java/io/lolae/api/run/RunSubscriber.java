@@ -14,11 +14,6 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.util.UUID;
 
-/**
- * Consumes {@code transcripts.received} and executes the pipeline for the referenced run. Ack only on
- * success; a failure nacks for redelivery, and {@link RunService#execute} is idempotent so redelivery
- * of an already-completed run is a no-op (NFR-2).
- */
 @Component
 public class RunSubscriber {
 

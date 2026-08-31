@@ -19,12 +19,6 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-/**
- * The Google Workspace Events adapter's request wiring, verified against a mocked HTTP server. The
- * subscription name is a full resource path ({@code subscriptions/{id}}), so it must be sent as a literal
- * path segment — expanding it through a {@code {var}} placeholder percent-encodes its slash to {@code %2F}
- * and Google 404s. This locks renew/delete to the un-encoded path and the 409 conflict parsing.
- */
 class GoogleWorkspaceEventsClientTest {
 
     private static final String BASE = "https://workspaceevents.googleapis.com/v1";

@@ -10,11 +10,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
-/**
- * On-demand Prep triggers (FR-6.2). User-facing — guarded by the Identity Platform filter and scoped to the
- * caller's account. The scheduled, system-wide path is {@code prep.tick} via {@link PrepSubscriber}; these
- * let the UI run prep now for its own account.
- */
 @RestController
 @RequestMapping("/v1/prep")
 public class PrepController {
@@ -25,13 +20,11 @@ public class PrepController {
         this.prepService = prepService;
     }
 
-    /** Runs a prep tick now for the caller's account: prep briefs + any new cross-prospect signals. */
     @PostMapping
     public PrepSummary runNow(CurrentPrincipal principal) {
         return prepService.runTick(principal.accountId());
     }
 
-    /** Posts a prep brief for a single prospect in the caller's account now (US-4). */
     @PostMapping("/prospects/{id}")
     public PrepBriefResponse runForProspect(@PathVariable UUID id, CurrentPrincipal principal) {
         MessageRef ref = prepService.runForProspect(id, principal.accountId());

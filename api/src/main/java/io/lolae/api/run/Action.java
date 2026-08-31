@@ -21,10 +21,6 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * A single ledger entry: a pipeline step or an external side effect. The ledger is consulted before
- * every side effect so redelivery never double-posts (NFR-2); {@code simulated} marks DRY_RUN.
- */
 @Entity
 @Table(name = "actions")
 @EntityListeners(AuditingEntityListener.class)

@@ -2,7 +2,6 @@ package io.lolae.api.integration.slack;
 
 import jakarta.validation.constraints.NotBlank;
 
-/** Save-a-Slack-connection request (FR-5.2, US-1). The bot token is write-only — never read back. */
 public class SlackConnectionRequest {
 
     @NotBlank

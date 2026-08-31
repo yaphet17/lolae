@@ -14,11 +14,6 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * An internal identity. {@code id} is the system key every other table references; {@code authProviderId}
- * is the external Identity Platform uid the login token carries. Users are provisioned just-in-time on
- * first authenticated request ({@link IdentityService}), together with a personal {@link Account} they own.
- */
 @Entity
 @Table(name = "users")
 @EntityListeners(AuditingEntityListener.class)

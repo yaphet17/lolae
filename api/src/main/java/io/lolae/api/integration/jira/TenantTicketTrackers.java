@@ -14,18 +14,10 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Multi-tenant {@link TicketTrackers}: resolves the run owner's connected Jira (user-scoped), or a
- * <b>simulated</b> adapter when the member has not connected one — the pipeline degrades to a simulated
- * action (recorded {@code simulated=true} on the ledger), never a real write and never a failure. Active
- * when {@code lolae.tickets.provider=jira}. Built adapters are cached per owner and rebuilt when the
- * connection changes (its {@code updatedAt} fingerprint), so a reconnect takes effect without a restart.
- */
 @Component
 @ConditionalOnProperty(prefix = "lolae.tickets", name = "provider", havingValue = "jira")
 public class TenantTicketTrackers implements TicketTrackers {
 
-    /** Bound on distinct owners held in the adapter cache; cleared wholesale past it (adapters rebuild). */
     private static final int MAX_CACHED = 1024;
 
     private final JiraConnectionService connections;

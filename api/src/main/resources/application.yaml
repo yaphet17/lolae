@@ -2,10 +2,8 @@ spring:
   application:
     name: api
   autoconfigure:
-    # The Spring AI pgvector vector store needs a Spring AI EmbeddingModel bean, which we do not wire
-    # (embeddings go through the LanguageModel port via ADK/Gen AI, not Spring AI). The vector store is
-    # first used for embedding-based dedup in Phase 3; enable it then. pgvector itself is provisioned
-    # by the V1 migration.
+    # The pgvector vector store needs a Spring AI EmbeddingModel bean, which we do not wire —
+    # embeddings go through the LanguageModel port.
     exclude:
       - org.springframework.ai.vectorstore.pgvector.autoconfigure.PgVectorStoreAutoConfiguration
   jpa:
@@ -22,35 +20,21 @@ spring:
     gcp:
       project-id: ${GCP_PROJECT_ID:lolae-506710}
       sql:
-        # We build the datasource URL ourselves (Cloud SQL socket factory in prod, plain TCP
-        # locally), so spring-cloud-gcp's Cloud SQL env post-processor must stay out of the way.
+        # The datasource URL is built by hand (Cloud SQL socket factory in prod, plain TCP locally).
         enabled: false
       firestore:
-        # We use Postgres, not Firestore (D1). firebase-admin drags google-cloud-firestore onto the
-        # classpath, which would otherwise make GcpFirestoreAutoConfiguration eagerly build
-        # FirestoreOptions and fail wherever no Google credentials are present (e.g. CI).
+        # firebase-admin drags google-cloud-firestore onto the classpath; its autoconfig would
+        # eagerly resolve credentials and fail wherever none are present (e.g. CI).
         enabled: false
 
 lolae:
-  # User auth (D8) — verified Identity Platform ID token required on user-facing endpoints.
   auth:
     enabled: ${LOLAE_AUTH_ENABLED:true}
-  # Allowed browser origins (NFR-5). Default "*" for local demo; production pins the UI origin so
-  # credentialed cross-origin requests are not accepted from arbitrary sites.
   cors:
     allowed-origins: ${LOLAE_CORS_ALLOWED_ORIGINS:*}
-  # Integration credentials that users connect (Slack bot tokens, Jira API tokens) are encrypted at
-  # rest with this key (base64 32-byte AES) — from Secret Manager in production; blank locally until a
-  # user connects an integration.
   security:
     token-encryption-key: ${LOLAE_TOKEN_ENCRYPTION_KEY:}
-  # DRY_RUN (FR-5.3, DC-3): with the default log providers this alone makes A4/A5 record simulated
-  # ledger actions and perform no external calls. Going live means selecting the providers below.
   dry-run: ${DRY_RUN:false}
-  # Port adapter selection (§2.1). Multi-tenant SaaS: with provider=jira/slack each customer connects
-  # their own Jira/Slack (per-tenant connection tables); the run owner's connection is resolved at run
-  # time, and a tenant with no connection degrades to the log adapter. With provider=log everything is
-  # simulated (local/dry-run). No global vendor secrets — credentials live in the connection tables.
   tickets:
     provider: ${LOLAE_TICKETS_PROVIDER:log}       # jira | log
   messenger:
@@ -66,13 +50,12 @@ lolae:
     provider: ${LOLAE_MEET_PROVIDER:noop}         # meet | noop
     events-topic: ${LOLAE_MEET_EVENTS_TOPIC:meet.events}
     events-subscription: ${LOLAE_MEET_EVENTS_SUBSCRIPTION:meet.events.sub}
-    notification-topic: ${LOLAE_MEET_NOTIFICATION_TOPIC:}   # full topic, e.g. projects/lolae-506710/topics/meet.events
-    # Per-user OAuth (SaaS): each user connects their own Google account. Secrets from Secret Manager.
+    notification-topic: ${LOLAE_MEET_NOTIFICATION_TOPIC:}   # full name, e.g. projects/<id>/topics/meet.events
     oauth-client-id: ${LOLAE_MEET_OAUTH_CLIENT_ID:}
     oauth-client-secret: ${LOLAE_MEET_OAUTH_CLIENT_SECRET:}
     redirect-uri: ${LOLAE_MEET_REDIRECT_URI:}       # https://<api-host>/v1/integrations/meet/callback
-    token-encryption-key: ${LOLAE_MEET_TOKEN_KEY:}  # base64 32-byte AES key (refresh-token encryption)
-    target-resource: ${LOLAE_MEET_TARGET_RESOURCE:} # Workspace Events target for the user's meetings
+    token-encryption-key: ${LOLAE_MEET_TOKEN_KEY:}  # base64 32-byte AES key
+    target-resource: ${LOLAE_MEET_TARGET_RESOURCE:}
     post-connect-redirect: ${LOLAE_MEET_POST_CONNECT_REDIRECT:/settings}
     meet-api-base-url: ${LOLAE_MEET_API_BASE_URL:https://meet.googleapis.com/v2}
     calendar-api-base-url: ${LOLAE_MEET_CALENDAR_API_BASE_URL:https://www.googleapis.com/calendar/v3}
@@ -80,20 +63,17 @@ lolae:
     renewal-lead-time: ${LOLAE_MEET_RENEWAL_LEAD_TIME:P1D}
   ai:
     provider: ${LOLAE_AI_PROVIDER:canned}         # vertex | canned
-    # Must be a Gemini model Vertex serves in your region (e.g. gemini-2.5-flash).
-    # Overridable per environment via LOLAE_AI_MODEL; agents inherit this unless they set their own.
     default-model: ${LOLAE_AI_MODEL:gemini-2.5-flash}
     agents:
       researcher:
         grounding: google-search
-    # Vertex transport (D3) — used only when provider=vertex; credentials come from ADC on Cloud Run.
     vertex:
       project-id: ${GCP_PROJECT_ID:lolae-506710}
       location: ${VERTEX_LOCATION:us-central1}
       embedding-model: ${VERTEX_EMBEDDING_MODEL:text-embedding-005}
   ingestion:
     webhook-token: ${LOLAE_WEBHOOK_TOKEN}         # no default on purpose — missing fails fast
-    bucket: ${LOLAE_TRANSCRIPT_BUCKET}            # per-environment GCS bucket (D10)
+    bucket: ${LOLAE_TRANSCRIPT_BUCKET}
     topic: ${LOLAE_TRANSCRIPTS_TOPIC:transcripts.received}
   run:
     subscription: ${LOLAE_RUN_SUBSCRIPTION:transcripts.received.sub}

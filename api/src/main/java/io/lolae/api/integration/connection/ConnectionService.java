@@ -14,13 +14,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * The one place connections to external services are stored and read, for every connector. Non-secret
- * settings are kept as-is in {@code config}; secret settings are serialized to JSON and encrypted
- * ({@link SecretCipher}) before they touch the database, and decrypted only here — so plaintext secrets
- * never leave this seam and are never exposed to the UI. Connector-specific facades (Jira, Slack, …) map
- * their own fields onto {@link #config}/secrets and call these methods.
- */
 @Service
 public class ConnectionService {
 
@@ -37,7 +30,6 @@ public class ConnectionService {
         this.objectMapper = objectMapper;
     }
 
-    /** Creates or replaces a USER-scoped connection (private to one member within the account). */
     @Transactional
     public Connection upsertUserConnection(UUID accountId, UUID userId, UUID actingUserId, ConnectionType type,
                                            JsonMap config, Map<String, String> secrets) {
@@ -52,7 +44,6 @@ public class ConnectionService {
         return save(connection, config, secrets);
     }
 
-    /** Creates or replaces an ACCOUNT-scoped connection (shared by the account's members). */
     @Transactional
     public Connection upsertAccountConnection(UUID accountId, UUID actingUserId, ConnectionType type,
                                               JsonMap config, Map<String, String> secrets) {
@@ -90,14 +81,12 @@ public class ConnectionService {
         return connections.findByAccountIdAndConnectorTypeAndUserIdIsNull(accountId, type);
     }
 
-    /** Routes an inbound event to the connection whose {@code externalRef} delivered it. */
     @Transactional(readOnly = true)
     public Optional<Connection> findByExternalRef(ConnectionType type, String externalRef) {
         return externalRef == null ? Optional.empty()
                 : connections.findByConnectorTypeAndExternalRef(type, externalRef);
     }
 
-    /** Connections of {@code type} in {@code status} whose external_ref expires at or before {@code threshold}. */
     @Transactional(readOnly = true)
     public List<Connection> findDueForRenewal(ConnectionType type, String status, Instant threshold) {
         return connections
@@ -105,7 +94,6 @@ public class ConnectionService {
                         type, status, threshold);
     }
 
-    /** Persists in-place changes to a connection (e.g. a renewed expiry); does not touch secrets. */
     @Transactional
     public Connection save(Connection connection) {
         return connections.save(connection);
@@ -116,7 +104,6 @@ public class ConnectionService {
         connections.delete(connection);
     }
 
-    /** Decrypts a connection's secret settings; empty when it has none. */
     public Map<String, String> secrets(Connection connection) {
         String credentials = connection.getCredentials();
         if (credentials == null || credentials.isBlank()) {

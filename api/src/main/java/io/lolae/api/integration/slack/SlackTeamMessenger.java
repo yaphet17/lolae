@@ -10,13 +10,6 @@ import tools.jackson.databind.JsonNode;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Slack adapter for the {@link TeamMessenger} port (FR-5.2): posts a Block Kit briefing via
- * {@code chat.postMessage}. Block Kit shape and the Slack Web API stay inside this package (DC-2).
- * Constructed per tenant by {@link TenantTeamMessengers} from that tenant's connection, so each customer's
- * briefings land in their own workspace and channel; the caller's channel is the app-level default name and
- * the tenant's connected channel takes precedence. The plain-text fallback rides along for notifications.
- */
 public class SlackTeamMessenger implements TeamMessenger {
 
     private final SlackConfig config;

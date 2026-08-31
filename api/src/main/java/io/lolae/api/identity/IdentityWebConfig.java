@@ -6,7 +6,6 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.util.List;
 
-/** Registers {@link CurrentPrincipalArgumentResolver} so controllers can inject {@link CurrentPrincipal}. */
 @Configuration(proxyBeanMethods = false)
 public class IdentityWebConfig implements WebMvcConfigurer {
 

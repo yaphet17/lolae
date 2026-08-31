@@ -10,10 +10,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/**
- * Writes ledger entries and is the single place later phases consult before performing a side effect
- * (NFR-2). Phase 1 uses it to record each pipeline step; the {@code simulated} flag carries DRY_RUN.
- */
 @Component
 public class ActionLedger {
 
@@ -39,16 +35,11 @@ public class ActionLedger {
         return actions.save(action);
     }
 
-    /** True if the run already has a successful side effect of this type — the redelivery guard (NFR-2). */
     public boolean hasSucceeded(Run run, ActionType type) {
         return actions.findByRunId(run.getId()).stream()
                 .anyMatch(a -> a.getType() == type && a.getStatus() == ActionStatus.SUCCEEDED);
     }
 
-    /**
-     * Normalized feature labels already actioned (created or commented) in this run, so the Backlog agent
-     * re-processing a redelivered run does not file a second ticket for the same request (NFR-2).
-     */
     public Set<String> actionedFeatures(Run run) {
         Set<String> features = new LinkedHashSet<>();
         List<Action> entries = actions.findByRunId(run.getId());

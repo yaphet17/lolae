@@ -28,11 +28,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 
-/**
- * FR-5.3 / DC-3: with {@code lolae.dry-run=true} (and the default log providers) a run completes with its
- * Jira and Slack actions recorded but marked {@code simulated=true} — no external call, no flag checked
- * in business logic (the log adapters report {@code simulated()} and the orchestrator records it).
- */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @SpringBootTest(properties = "lolae.dry-run=true")

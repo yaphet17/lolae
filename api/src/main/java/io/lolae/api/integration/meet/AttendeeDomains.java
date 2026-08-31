@@ -5,12 +5,7 @@ import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Set;
 
-/**
- * Derives the external attendee domains from a meeting's calendar attendees — the prospect side of the
- * call. External = every attendee domain other than the connected user's own (the rep's) domain, so
- * internal colleagues never look like a prospect. Empty when no external domain is present, which the
- * ingestion flow treats as "hold in pending-mapping, don't guess" (US-3).
- */
+/** External attendee domains: every attendee domain except the connected rep's own. */
 final class AttendeeDomains {
 
     private AttendeeDomains() {

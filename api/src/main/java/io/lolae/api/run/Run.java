@@ -23,7 +23,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** One end-to-end pipeline execution triggered by one transcript (SRS §7 runs). */
 @Entity
 @Table(name = "runs")
 @EntityListeners(AuditingEntityListener.class)

@@ -14,18 +14,10 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Multi-tenant {@link TeamMessengers}: resolves the account's connected Slack (account-scoped, shared by
- * members), or a <b>simulated</b> adapter when the account has not connected one — the pipeline degrades to
- * a simulated post (recorded {@code simulated=true} on the ledger), never a real post and never a failure.
- * Active when {@code lolae.messenger.provider=slack}. Built adapters are cached per account and rebuilt when
- * the connection changes (its {@code updatedAt} fingerprint), so a reconnect takes effect without a restart.
- */
 @Component
 @ConditionalOnProperty(prefix = "lolae.messenger", name = "provider", havingValue = "slack")
 public class TenantTeamMessengers implements TeamMessengers {
 
-    /** Bound on distinct accounts held in the adapter cache; cleared wholesale past it (adapters rebuild). */
     private static final int MAX_CACHED = 1024;
 
     private final SlackConnectionService connections;
@@ -34,7 +26,7 @@ public class TenantTeamMessengers implements TeamMessengers {
 
     public TenantTeamMessengers(SlackConnectionService connections, LogTeamMessenger log) {
         this.connections = connections;
-        // No connection ⇒ nothing is really posted; mark it simulated so the ledger is truthful.
+        // No connection ⇒ nothing is really posted; mark the action simulated so the ledger is truthful.
         this.fallback = new SimulatedTeamMessenger(log);
     }
 

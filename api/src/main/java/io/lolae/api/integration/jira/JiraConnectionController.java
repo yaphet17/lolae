@@ -12,10 +12,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Per-user Jira connection endpoints (US-1). All are user-facing (GIP-guarded); Jira is connected per
- * member within their account. The API token is write-only — {@code status} never returns it.
- */
 @RestController
 @RequestMapping("/v1/integrations/jira")
 public class JiraConnectionController {

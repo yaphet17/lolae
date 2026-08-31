@@ -17,11 +17,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Cross-account isolation (the read-leak fix): prospects and runs are scoped to the account, so one
- * account's list/detail/domain queries never return another account's data, and a detail lookup by id
- * from the wrong account is a not-found (ids can't be probed across accounts).
- */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @SpringBootTest
@@ -51,7 +46,7 @@ class AccountScopingTest {
         assertThat(prospectService.find(beta.getId(), accountA)).isEmpty();
         assertThat(prospectService.find(beta.getId(), accountB)).isPresent();
 
-        // Domain resolution never crosses accounts (FR-1.7).
+        // Domain resolution never crosses accounts.
         assertThat(prospectService.resolveByDomain(accountA, List.of("beta.com"))).isEmpty();
         assertThat(prospectService.resolveByDomain(accountB, List.of("beta.com"))).isPresent();
     }

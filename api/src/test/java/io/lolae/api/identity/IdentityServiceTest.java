@@ -11,11 +11,6 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Just-in-time provisioning (Phase 1 identity foundation): the first time an Identity Platform uid is
- * seen, a user is created with a personal account it owns and is an OWNER member of; a second resolve of
- * the same uid returns the same identity, and two uids never collide onto the same account.
- */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @SpringBootTest

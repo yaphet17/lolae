@@ -22,12 +22,6 @@ import java.util.List;
 import static io.lolae.api.messaging.Markdown.bullets;
 import static io.lolae.api.messaging.Markdown.orDash;
 
-/**
- * A6 — the Prep agent. For a prospect with an expected follow-up, composes a pre-call prep brief
- * (FR-6.2): relationship summary, open commitments (the ledger view, US-4), unresolved objections, and
- * suggested talking points, then posts it via the {@link TeamMessenger} port. Composition is
- * deterministic (no model call), like the Briefing agent (A5), so it is fully testable offline.
- */
 @Component
 public class Prep extends Agent<PrepInput, MessageRef> {
 
@@ -46,7 +40,6 @@ public class Prep extends Agent<PrepInput, MessageRef> {
 
     @Override
     protected MessageRef run(PrepInput input) {
-        // Multi-tenant: post to the prospect's account Slack (or the log adapter when unconnected).
         return messengers.forAccount(input.prospect().getAccountId()).post(properties.channel(), compose(input));
     }
 

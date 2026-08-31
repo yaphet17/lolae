@@ -7,7 +7,6 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.util.UUID;
 
-/** Publishes a {@code transcripts.received} event carrying the run id for the subscriber to execute. */
 @Component
 public class TranscriptEventPublisher {
 

@@ -4,7 +4,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** Client view of a run and its ledger (US-7). No transcript content is exposed (NFR-5). */
 public record RunResponse(
         UUID id,
         RunStatus status,
@@ -45,8 +44,6 @@ public record RunResponse(
             Instant at
     ) {
         public static ActionResponse from(Action action) {
-            // The deep-link to the real Jira issue / Slack message is recorded on the ledger detail so
-            // the UI links straight to it (US-7) rather than constructing vendor URLs client-side.
             Object url = action.getDetail() == null ? null : action.getDetail().get("url");
             return new ActionResponse(
                     action.getAgent(),

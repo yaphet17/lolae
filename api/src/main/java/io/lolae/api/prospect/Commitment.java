@@ -17,7 +17,6 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import java.time.Instant;
 import java.util.UUID;
 
-/** A commitment made by either side, tracked across calls in the commitments ledger (FR-4.1). */
 @Entity
 @Table(name = "commitments")
 @EntityListeners(AuditingEntityListener.class)

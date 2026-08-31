@@ -11,11 +11,6 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Pending-mapping queue and one-click resolve (FR-1.7, US-3). User-facing — guarded by the Identity
- * Platform filter. The queue is scoped to the caller's account, so members see and resolve their account's
- * calls (and only those). Resolving a mapping resumes the pipeline for that Meet run.
- */
 @RestController
 @RequestMapping("/v1/pending-mappings")
 public class PendingMappingController {

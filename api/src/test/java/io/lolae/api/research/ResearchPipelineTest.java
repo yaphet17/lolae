@@ -27,12 +27,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 
-/**
- * Phase 4 acceptance (FR-3): grounded research enriches the profile — highlights plus source URLs — and
- * only sourced research is stored, so a profile carries <b>zero unsourced research claims</b> (FR-3.1/3.2).
- * A grounded answer with no sources leaves the profile untouched (FR-3.3). Canned grounded fixtures — no
- * Vertex/Search network.
- */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @SpringBootTest
@@ -80,7 +74,7 @@ class ResearchPipelineTest {
     @Test
     void groundedAnswerWithoutSourcesLeavesZeroUnsourcedClaims() {
         canned.enqueue(call("Initech"));
-        // Model produced text but no grounding sources — nothing may enter the profile (FR-3.1).
+        // Model produced text but no grounding sources — nothing may enter the profile.
         canned.enqueueGrounded("Initech might be a software company.");
 
         UUID runId = runService.createPending(RunSource.WEBHOOK, null, null, hash(), "gs://b/2.txt", null).getId();

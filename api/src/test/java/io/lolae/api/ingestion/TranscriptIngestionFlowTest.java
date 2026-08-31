@@ -22,11 +22,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Ingestion HTTP contract (FR-1.4/1.5/1.6): a valid POST returns 202 + run_id and creates a PENDING run
- * stored in GCS; re-posting the same transcript creates no second run; unauthenticated/blank posts are
- * rejected. Pipeline execution (Analyst + Memory) is covered by {@code AnalystMemoryPipelineTest}.
- */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @AutoConfigureMockMvc

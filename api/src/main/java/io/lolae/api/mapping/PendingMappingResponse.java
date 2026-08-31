@@ -7,10 +7,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * A Meet run awaiting prospect resolution (FR-1.7). The attendee domains/emails come from the run's
- * pending context and drive the one-click resolve; no transcript content is exposed (NFR-5).
- */
 public record PendingMappingResponse(
         UUID runId,
         String conferenceId,

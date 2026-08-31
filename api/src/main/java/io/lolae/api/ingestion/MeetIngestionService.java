@@ -17,13 +17,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * The zero-touch Meet ingestion flow (US-2): a {@code fileGenerated} event resolves to a finished
- * transcript, which converges onto the same run pipeline as the upload/webhook paths (FR-1.5). The run is
- * deduped on the Meet conference-record id and the transcript hash (FR-1.6). The prospect is resolved from
- * the external attendee domains; when no domain matches, the run is held in pending-mapping rather than
- * guessed (FR-1.7, US-3) and no pipeline side effect runs until a user resolves it.
- */
 @Service
 public class MeetIngestionService {
 
@@ -47,11 +40,6 @@ public class MeetIngestionService {
         this.clock = clock;
     }
 
-    /**
-     * Handles one {@code fileGenerated} event. {@code subscriptionName} routes to the owning connection
-     * (tenant). Returns the resolved run id (existing or new), or empty when the source could not fetch a
-     * transcript (nothing is created — the event is acknowledged).
-     */
     public Optional<UUID> onTranscriptGenerated(String subscriptionName, String eventRef) {
         Optional<FetchedTranscript> fetched = meetingSource.fetch(subscriptionName, eventRef);
         if (fetched.isEmpty()) {
@@ -62,20 +50,18 @@ public class MeetIngestionService {
 
         Optional<Run> byConference = runService.findByMeetConferenceId(transcript.conferenceId());
         if (byConference.isPresent()) {
-            log.info("meet conference={} already ingested run={} (FR-1.6)",
+            log.info("meet conference={} already ingested run={}",
                     transcript.conferenceId(), byConference.get().getId());
             return Optional.of(byConference.get().getId());
         }
 
-        // The Meet connection already carries its owning account/user, so the run is account-scoped and
-        // stamped exactly like an upload — no identity lookup needed here.
         UUID accountId = transcript.accountId();
         UUID ownerUserId = transcript.createdByUserId();
 
         String hash = TranscriptHashing.sha256(transcript.content());
         Optional<Run> byHash = runService.findByTranscriptHashForAccount(accountId, hash);
         if (byHash.isPresent()) {
-            log.info("meet transcript hash={} already ingested run={} (FR-1.6)", hash, byHash.get().getId());
+            log.info("meet transcript hash={} already ingested run={}", hash, byHash.get().getId());
             return Optional.of(byHash.get().getId());
         }
 
@@ -96,7 +82,7 @@ public class MeetIngestionService {
                 .and("attendeeEmails", List.copyOf(transcript.attendeeEmails()));
         Run run = runService.createMeetPendingMapping(accountId, ownerUserId,
                 transcript.conferenceId(), hash, uri, occurred, pendingContext);
-        log.info("meet conference={} account={} unresolved domains={} run={} — held in pending-mapping (FR-1.7)",
+        log.info("meet conference={} account={} unresolved domains={} run={} — held in pending-mapping",
                 transcript.conferenceId(), accountId, transcript.attendeeDomains(), run.getId());
         return Optional.of(run.getId());
     }

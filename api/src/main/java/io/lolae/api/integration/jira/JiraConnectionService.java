@@ -10,13 +10,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * The Jira connection lifecycle over the generic connection store. Jira is {@link ConnectionType#JIRA} —
- * user-scoped: each member connects their own site and default project (non-secret {@code config}); the API
- * token is a secret, encrypted at rest by {@link ConnectionService} and only ever decrypted in
- * {@link #toConfig}. This facade maps Jira's fields onto the generic store so the store stays connector
- * agnostic.
- */
 @Service
 public class JiraConnectionService {
 
@@ -28,7 +21,6 @@ public class JiraConnectionService {
         this.connections = connections;
     }
 
-    /** Creates or replaces the member's Jira connection, encrypting the API token. */
     public Connection connect(UUID accountId, UUID userId, String baseUrl, String email, String apiToken,
                               String projectKey, String defaultIssueType) {
         JsonMap config = new JsonMap()
@@ -45,7 +37,6 @@ public class JiraConnectionService {
         return connections.findUserConnection(accountId, userId, ConnectionType.JIRA);
     }
 
-    /** Decrypts a stored connection into the settings the adapter runs on. */
     public JiraConfig toConfig(Connection connection) {
         JsonMap config = connection.getConfig();
         return new JiraConfig(

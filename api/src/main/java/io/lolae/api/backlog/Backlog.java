@@ -22,20 +22,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * A4 — the Backlog agent. Turns the call's feature requests into groomed Jira tickets without duplicates
- * (FR-5.1): for each request it shortlists existing tickets by embedding cosine distance over the local
- * index (pgvector) plus a project-scoped JQL search, asks the model for a conservative pairwise
- * judgment, then <b>comments + labels</b> on a match or <b>creates</b> on a miss (cross-linking a near
- * miss). Control flow is deterministic Java; the model is used only for the same/different judgment.
- * The orchestrator wraps {@link #invoke} in skip-and-log (NFR-3) and records each outcome in the ledger.
- */
 @Component
 public class Backlog extends Agent<BacklogInput, BacklogResult> {
 
     private static final Logger log = LoggerFactory.getLogger(Backlog.class);
 
-    /** Only tickets at least this close (cosine distance) are considered as dedup candidates. */
     private static final double SHORTLIST_DISTANCE = 0.35;
     private static final int CANDIDATE_LIMIT = 5;
     private static final List<String> BASE_LABELS = List.of("lolae");
@@ -59,7 +50,6 @@ public class Backlog extends Agent<BacklogInput, BacklogResult> {
 
     @Override
     protected BacklogResult run(BacklogInput input) {
-        // Multi-tenant: file into the run owner's connected Jira (or the log adapter when unconnected).
         TicketTracker tickets = trackers.forOwner(input.accountId(), input.userId());
         List<TicketOutcome> outcomes = new ArrayList<>();
         for (CallAnalysis.FeatureRequest request : input.analysis().featureRequests()) {
@@ -90,14 +80,12 @@ public class Backlog extends Agent<BacklogInput, BacklogResult> {
         TicketRef ref = tickets.create(buildRequest(request, input));
         index.insert(ref.key(), ref.url(), request.request(), input.prospect().getSlug(), vector);
         if (best != null) {
-            // Near miss the model judged distinct: create but cross-link so the relationship is visible.
             tickets.comment(ref.key(), "Possibly related to " + best.key() + " (" + best.featureLabel() + ").");
         }
         log.info("agent=backlog feature=\"{}\" action=created key={}", request.request(), ref.key());
         return new TicketOutcome(request.request(), Action.CREATED, ref.key(), ref.url());
     }
 
-    /** Closest candidate under the shortlist threshold, drawn from the local index and a JQL search. */
     private Candidate bestCandidate(CallAnalysis.FeatureRequest request, float[] vector, TicketTracker tickets) {
         List<Candidate> candidates = new ArrayList<>();
         for (TicketIndexStore.Candidate c : index.nearest(vector, CANDIDATE_LIMIT, SHORTLIST_DISTANCE)) {
@@ -127,7 +115,6 @@ public class Backlog extends Agent<BacklogInput, BacklogResult> {
         Prospect prospect = input.prospect();
         List<String> labels = new ArrayList<>(BASE_LABELS);
         labels.add(prospect.getSlug());
-        // Null issue type means "the tracker's configured default" — the agent stays vendor-agnostic.
         return new TicketRequest(request.request(), description(request, input), labels, null);
     }
 

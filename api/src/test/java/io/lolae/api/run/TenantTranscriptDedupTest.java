@@ -11,11 +11,6 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Multi-tenant transcript-hash dedup (FR-1.6): the same transcript ingested by two accounts yields two
- * separate runs (no cross-account collision), the same account re-ingesting dedups, and the account-less
- * machine webhook dedups within its own null space.
- */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @SpringBootTest

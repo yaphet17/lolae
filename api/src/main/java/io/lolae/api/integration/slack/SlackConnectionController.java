@@ -12,10 +12,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Per-account Slack connection endpoints (US-1). All are user-facing (GIP-guarded); Slack is connected once
- * per account and shared by its members. The bot token is write-only — {@code status} never returns it.
- */
 @RestController
 @RequestMapping("/v1/integrations/slack")
 public class SlackConnectionController {

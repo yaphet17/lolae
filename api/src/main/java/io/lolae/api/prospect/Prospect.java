@@ -19,7 +19,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** The durable unit of memory (FR-4.1): one company, its contacts, interests, stage, and health. */
 @Entity
 @Table(name = "prospects")
 @EntityListeners(AuditingEntityListener.class)
@@ -38,7 +37,6 @@ public class Prospect {
     @Column(nullable = false)
     private String name;
 
-    // Unique per account (see uq_prospects_account_slug); not a column-level unique constraint.
     @Column(nullable = false)
     private String slug;
 

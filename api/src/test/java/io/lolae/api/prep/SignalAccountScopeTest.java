@@ -12,11 +12,6 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Cross-prospect signals are per-account (FR-6.3): two accounts that share a ticket key never merge into
- * one cross-account signal, the count is each account's own distinct prospects, and posting one account's
- * signals never announces (or touches) another's. Runs on the default log messenger — no Slack network.
- */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @SpringBootTest

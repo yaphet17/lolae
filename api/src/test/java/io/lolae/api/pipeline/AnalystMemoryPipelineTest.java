@@ -36,12 +36,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 
-/**
- * Phase 2 acceptance (FR-2/FR-4): call 1 builds a prospect from the analysis; call 2 for the same
- * prospect computes deltas — a resolved objection and stage progression — against the persisted memory.
- * Also proves skip-and-log (NFR-3): an un-analyzable run completes with the Analyst and Memory steps
- * skipped and no prospect written. Runs on canned fixtures, so no Vertex/ADK network is touched.
- */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @SpringBootTest

@@ -17,7 +17,6 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import java.time.Instant;
 import java.util.UUID;
 
-/** A prospect's objection with its current status and the runs that raised/resolved it (FR-4.1/4.2). */
 @Entity
 @Table(name = "objections")
 @EntityListeners(AuditingEntityListener.class)

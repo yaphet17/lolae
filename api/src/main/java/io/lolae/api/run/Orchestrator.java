@@ -31,13 +31,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/**
- * A0 — the deterministic pipeline (§2.3). The step order is fixed by the SRS, so orchestration is plain
- * Java, not an LLM decision. Each step is isolated in its own try/catch: one failing agent is recorded
- * SKIPPED and the run continues (skip-and-log, NFR-3). Phase 3 wires the real A4 Backlog and A5 Briefing
- * onto Phase 2's A1 Analyst and A3 Memory; A2 Researcher remains a stub until Phase 4. Every side effect
- * consults the ledger first so Pub/Sub redelivery never double-acts (NFR-2).
- */
 @Component
 public class Orchestrator {
 
@@ -86,7 +79,6 @@ public class Orchestrator {
         brief(run, analysis, memory, prospect, backlogResult, research, skipped);
     }
 
-    /** A1 Analyst: transcript → structured CallAnalysis, stored on the run. */
     private CallAnalysis analyze(Run run, List<String> skipped) {
         try {
             String transcript = transcriptStore.fetch(run.getTranscriptUri());
@@ -105,7 +97,6 @@ public class Orchestrator {
         }
     }
 
-    /** A3 Memory: merge the call into the prospect profile and record the deltas (skip if no analysis). */
     private MemoryResult remember(Run run, CallAnalysis analysis, List<String> skipped) {
         if (analysis == null) {
             ledger.record(run, PipelineAgent.MEMORY, ActionType.PROFILE_WRITE, ActionStatus.SKIPPED,
@@ -114,8 +105,8 @@ public class Orchestrator {
             return null;
         }
         try {
-            // A Meet run (or a resolved pending-mapping) carries the prospect resolved by attendee domain;
-            // bind the call to it rather than re-deriving one from the transcript name (FR-1.7).
+            // A Meet run (or resolved pending-mapping) already carries the prospect resolved by attendee
+            // domain; bind to it rather than re-deriving one from the transcript name.
             MemoryResult result = memoryAgent.invoke(new MemoryInput(analysis, run.getId(),
                     run.getOccurredAtOrCreated(), run.getProspectId(),
                     run.getAccountId(), run.getCreatedByUserId()));
@@ -135,11 +126,6 @@ public class Orchestrator {
         }
     }
 
-    /**
-     * A2 Researcher: grounded research on the prospect company (FR-3), merged onto the profile. A company
-     * that cannot be identified is skipped, not failed (FR-3.3) — a normal SUCCEEDED step with nothing
-     * written; only a thrown error counts as a skipped-and-logged failure (NFR-3).
-     */
     private ResearchResult research(Run run, CallAnalysis analysis, Prospect prospect, List<String> skipped) {
         if (analysis == null || prospect == null) {
             ledger.record(run, PipelineAgent.RESEARCHER, ActionType.AGENT_STEP, ActionStatus.SKIPPED,
@@ -148,6 +134,7 @@ public class Orchestrator {
         }
         try {
             ResearchResult result = researcher.invoke(new ResearchInput(prospect.getName(), analysis.topics()));
+            // An unidentifiable company is a normal SUCCEEDED step with nothing written, not a failure.
             if (!result.identified()) {
                 ledger.record(run, PipelineAgent.RESEARCHER, ActionType.AGENT_STEP, ActionStatus.SUCCEEDED,
                         null, JsonMap.of("identified", false), false);
@@ -168,10 +155,6 @@ public class Orchestrator {
         }
     }
 
-    /**
-     * Records each prospect's demand for the tickets A4 filed/updated this run, feeding the cross-prospect
-     * signal count (FR-6.3). Best-effort: a signal-store hiccup must never fail the pipeline.
-     */
     private void recordSignals(Run run, Prospect prospect, BacklogResult backlogResult) {
         if (prospect == null || backlogResult == null) {
             return;
@@ -190,7 +173,6 @@ public class Orchestrator {
         }
     }
 
-    /** A4 Backlog: dedup-aware Jira grooming; each create/comment is a ledger side effect (FR-5.1, NFR-2). */
     private BacklogResult groom(Run run, CallAnalysis analysis, Prospect prospect, List<String> skipped) {
         if (analysis == null || prospect == null) {
             ledger.record(run, PipelineAgent.BACKLOG, ActionType.AGENT_STEP, ActionStatus.SKIPPED,
@@ -218,7 +200,7 @@ public class Orchestrator {
                                 JsonMap.of("feature", outcome.feature()).and("url", outcome.url()), simulated);
                         commented++;
                     }
-                    case SKIPPED -> { /* already actioned in this run — no second side effect (NFR-2) */ }
+                    case SKIPPED -> { /* already actioned in this run — no second side effect */ }
                 }
             }
             // Always leave a step marker so the pipeline shape is visible even when nothing was filed.
@@ -235,7 +217,6 @@ public class Orchestrator {
         }
     }
 
-    /** A5 Briefing: post one Slack briefing per run; the ledger guard makes redelivery a no-op (NFR-2). */
     private void brief(Run run, CallAnalysis analysis, MemoryResult memory, Prospect prospect,
                        BacklogResult backlogResult, ResearchResult research, List<String> skipped) {
         if (ledger.hasSucceeded(run, ActionType.SLACK_POST)) {

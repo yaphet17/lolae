@@ -4,7 +4,6 @@ import jakarta.validation.constraints.NotBlank;
 
 import java.time.Instant;
 
-/** Webhook payload for a finished transcript (FR-1.4). Mutable request bean with fluent setters. */
 public class TranscriptRequest {
 
     @NotBlank(message = "content must not be blank")

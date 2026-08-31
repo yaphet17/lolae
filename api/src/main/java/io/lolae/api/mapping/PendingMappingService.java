@@ -17,12 +17,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * The US-3 human touchpoint: resolve a Meet run whose prospect could not be determined from the attendee
- * domains (FR-1.7). Matching an existing prospect or creating a new one binds the run and republishes it,
- * resuming the same pipeline the resolved-by-domain path takes. The attendee domains are learned onto the
- * prospect so the next call from that domain resolves automatically (US-2).
- */
 @Service
 public class PendingMappingService {
 

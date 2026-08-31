@@ -6,10 +6,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
-/**
- * Idempotently ensures a topic and one subscription to it exist. Used for the local Pub/Sub emulator
- * where nothing pre-creates them; a no-op in production (auto-provision off, Terraform owns them).
- */
 @Component
 public class PubSubProvisioner {
 

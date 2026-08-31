@@ -19,16 +19,8 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Google Meet adapter for the {@link MeetingSource} port (FR-1.1). Routes an event to the owning connection
- * ({@code subscriptionName} → tenant), mints that user's access token, then fetches the transcript entries
- * (content), the conference record (id + start time), and the meeting's calendar event (external attendee
- * domains → prospect resolution). All Meet/Calendar specifics stay in this package (DC-2). Active only when
- * {@code lolae.meet.provider=meet}; local/test use the {@code noop} source and never touch the network.
- *
- * <p>Live boundary (blocked on OAuth/Workspace verification): the Meet transcript/conference shapes and the
- * conference-record → calendar-event correlation follow the Meet + Calendar API docs but are unverified
- * against a live tenant. When an external domain cannot be determined the run is held in pending-mapping
- * (US-3) rather than guessed, so an empty domain set is a valid outcome.
+ * Live boundary: the Meet transcript/conference shapes and the conference-record → calendar-event
+ * correlation follow the API docs but are unverified against a live tenant.
  */
 @Component
 @ConditionalOnProperty(prefix = "lolae.meet", name = "provider", havingValue = "meet")
@@ -96,11 +88,8 @@ public class GoogleMeetMeetingSource implements MeetingSource {
         return body.toString().strip();
     }
 
-    /**
-     * The meeting's calendar-event attendees. Correlates the conference record to a calendar event by
-     * scanning the user's events around the meeting time for one whose Meet code matches, then returns the
-     * attendee emails. Empty on any gap — the run then lands in pending-mapping (US-3).
-     */
+    // Correlates the conference record to a calendar event by scanning the user's events around the
+    // meeting time for a matching Meet code. Empty on any gap — the run then lands in pending-mapping.
     private List<String> calendarAttendees(Connection owner, JsonNode conference, Instant occurredAt,
                                             String token) {
         List<String> emails = new ArrayList<>();
@@ -151,7 +140,6 @@ public class GoogleMeetMeetingSource implements MeetingSource {
         return response;
     }
 
-    /** {@code conferenceRecords/{id}/transcripts/{t}} → {@code {id}}. */
     private String conferenceIdOf(String transcriptRef) {
         if (transcriptRef == null) {
             return null;

@@ -7,11 +7,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.UUID;
 
-/**
- * Default {@code TeamMessenger}: records the intended post instead of calling Slack (DC-3, FR-5.3).
- * Reports {@link #simulated()} from the DRY_RUN flag so runs against it are marked simulated. Always
- * present — {@link TeamMessengers} resolves to it for any tenant that has not connected Slack.
- */
 @Component
 public class LogTeamMessenger implements TeamMessenger {
 

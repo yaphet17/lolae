@@ -21,11 +21,6 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * A6 prep-brief composition (FR-6.2, US-4): the prep brief is a deterministic vendor-neutral
- * {@link TeamMessage}, unit-testable with no Spring context. Proves it carries the relationship summary
- * (with grounded research), the open-commitments ledger, unresolved objections, and talking points.
- */
 class PrepBriefTest {
 
     private final CapturingMessenger messenger = new CapturingMessenger();

@@ -1,10 +1,6 @@
 package io.lolae.api.common.security;
 
-/**
- * Decides whether an Identity Platform sign-in may access the app. Native email+password sign-ups must
- * have verified their email (SRS auth requirement); federated providers (Google, etc.) already vouch for
- * the address, so they are accepted regardless of the {@code email_verified} claim.
- */
+/** Password sign-ups must have a verified email; federated providers already vouch for the address. */
 final class VerifiedEmailPolicy {
 
     static final String PASSWORD_PROVIDER = "password";

@@ -15,21 +15,14 @@ import org.springframework.stereotype.Component;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Consumes the Pub/Sub subscription that the Google Workspace Events API delivers Meet events to (FR-1.1).
- * On a {@code transcript.v2.fileGenerated} event it hands the transcript resource reference to
- * {@link MeetIngestionService}, which fetches and converges it onto the run pipeline. Present only when the
- * live Meet provider is selected; local/test use the {@code noop} source and never subscribe. Ack on
- * success; nack on failure for redelivery (ingestion is idempotent on the conference-record id, NFR-2).
- */
 @Component
 @ConditionalOnProperty(prefix = "lolae.meet", name = "provider", havingValue = "meet")
 public class MeetEventSubscriber {
 
     private static final Logger log = LoggerFactory.getLogger(MeetEventSubscriber.class);
     private static final String FILE_GENERATED = "google.workspace.meet.transcript.v2.fileGenerated";
-    // The transcript's own resource name, wherever it sits in the event (subject is the subscription
-    // target — the user — not the transcript, so we match the transcript resource pattern directly).
+    // The transcript resource can sit anywhere in the event (the CloudEvent subject is the subscription's
+    // target user, not the transcript), so match the resource pattern directly.
     private static final Pattern TRANSCRIPT_REF =
             Pattern.compile("conferenceRecords/[^/\"\\s]+/transcripts/[^/\"\\s]+");
 
@@ -57,10 +50,6 @@ public class MeetEventSubscriber {
         try {
             PubsubMessage pubsub = message.getPubsubMessage();
             String type = pubsub.getAttributesOrDefault("ce-type", "");
-            // Temporary diagnostic during live bring-up: the event envelope (resource names only, no
-            // transcript content — this is a bare notification, NFR-5 safe).
-            log.info("Meet event type={} subject={} data={}", type,
-                    pubsub.getAttributesOrDefault("ce-subject", ""), pubsub.getData().toStringUtf8());
             if (!FILE_GENERATED.equals(type)) {
                 log.debug("Ignoring non-transcript Meet event type={}", type);
                 message.ack();
@@ -80,18 +69,12 @@ public class MeetEventSubscriber {
         }
     }
 
-    /** The Workspace Events subscription that delivered the event ({@code ce-source}) — routes to the tenant. */
     private String subscriptionName(PubsubMessage pubsub) {
         String source = pubsub.getAttributesOrDefault("ce-source", "");
         int idx = source.indexOf("subscriptions/");
         return idx >= 0 ? source.substring(idx) : source;
     }
 
-    /**
-     * The transcript resource name ({@code conferenceRecords/{c}/transcripts/{t}}), matched wherever it
-     * appears in the event — the data payload for a user-targeted subscription (the CloudEvent subject is
-     * the target user, not the transcript). Returns null if no transcript resource is present.
-     */
     private String transcriptRef(PubsubMessage pubsub) {
         String corpus = pubsub.getData().toStringUtf8() + " "
                 + pubsub.getAttributesOrDefault("ce-subject", "");

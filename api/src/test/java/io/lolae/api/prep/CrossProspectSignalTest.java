@@ -34,12 +34,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 
-/**
- * Phase 4 acceptance (FR-6.3, US-6): the same feature asked for across ≥N prospects (default 3) becomes
- * a cross-prospect signal — the A4 embedding dedup converges the recurring ask onto one ticket, the
- * signal counts the distinct prospects, and a prep tick posts it once, linking the prospects and the
- * Jira ticket. Runs on the log tracker + canned model — no Jira/Slack/Vertex network.
- */
 @Import({TestcontainersConfiguration.class, CrossProspectSignalTest.CapturingMessengerConfig.class})
 @ActiveProfiles("test")
 @SpringBootTest

@@ -13,11 +13,6 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The generic connection store (Phase 3): secrets round-trip through encryption and are never stored in
- * plaintext; USER- and ACCOUNT-scoped connections are kept separate; and two members of one account each
- * get their own user-scoped connection of the same type.
- */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @SpringBootTest

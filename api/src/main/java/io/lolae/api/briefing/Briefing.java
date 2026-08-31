@@ -23,13 +23,6 @@ import static io.lolae.api.messaging.Markdown.bullets;
 import static io.lolae.api.messaging.Markdown.link;
 import static io.lolae.api.messaging.Markdown.orDash;
 
-/**
- * A5 — the Briefing agent. Composes one skimmable per-run briefing (FR-5.2) as a vendor-neutral
- * {@link TeamMessage} — prospect header, what's new, deltas vs. prior calls, action items, the Jira
- * tickets A4 created/updated, recommended next steps, and a "what could not be done" note when a step
- * was skipped (NFR-3) — and posts it via the {@link TeamMessenger} port. Composition is deterministic
- * (no model call), so the briefing is fully testable offline; the Slack adapter renders it to Block Kit.
- */
 @Component
 public class Briefing extends Agent<BriefingInput, MessageRef> {
 
@@ -49,7 +42,6 @@ public class Briefing extends Agent<BriefingInput, MessageRef> {
     @Override
     protected MessageRef run(BriefingInput input) {
         TeamMessage message = compose(input);
-        // Multi-tenant: post to the account's connected Slack (or the log adapter when unconnected).
         return messengers.forAccount(input.accountId()).post(properties.channel(), message);
     }
 

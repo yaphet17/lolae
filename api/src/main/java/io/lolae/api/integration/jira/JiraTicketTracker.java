@@ -12,12 +12,6 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Jira Cloud adapter for the {@link TicketTracker} port (FR-5.1), REST v3 over {@link RestClient} with
- * Basic auth (email + API token). All Jira/JQL/ADF specifics stay inside this package (DC-2); the Backlog
- * agent sees only the port. Constructed per tenant by {@link TenantTicketTrackers} from that tenant's
- * connection, so each customer's tickets are filed into their own Jira; tests and log runs never build one.
- */
 public class JiraTicketTracker implements TicketTracker {
 
     private final JiraConfig config;
@@ -116,7 +110,6 @@ public class JiraTicketTracker implements TicketTracker {
         return jql.toString();
     }
 
-    /** Atlassian Document Format doc: one paragraph per non-blank line (plain text is enough for FR-5.1). */
     private Map<String, Object> adf(String text) {
         List<Map<String, Object>> paragraphs = new ArrayList<>();
         for (String line : (text == null ? "" : text).split("\n")) {
