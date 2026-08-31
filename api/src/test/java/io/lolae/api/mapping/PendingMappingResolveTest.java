@@ -7,6 +7,8 @@ import io.lolae.api.ai.CannedLanguageModel;
 import io.lolae.api.analysis.CallAnalysis;
 import io.lolae.api.analysis.CallType;
 import io.lolae.api.analysis.DealHealth;
+import io.lolae.api.common.exception.BadRequestException;
+import io.lolae.api.common.exception.ResourceNotFoundException;
 import io.lolae.api.ingestion.domain.MeetingSource.FetchedTranscript;
 import io.lolae.api.ingestion.domain.MeetingSource;
 import io.lolae.api.ingestion.service.MeetIngestionService;
@@ -34,6 +36,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 
 @Import(TestcontainersConfiguration.class)
@@ -109,6 +112,37 @@ class PendingMappingResolveTest {
         UUID run2 = meetIngestionService.onTranscriptGenerated("subscriptions/a", "ref2").orElseThrow();
         assertThat(runs.findById(run2).orElseThrow().getStatus()).isEqualTo(RunStatus.PENDING);
         assertThat(runs.findById(run2).orElseThrow().getProspectId()).isEqualTo(prospect.getId());
+    }
+
+    @Test
+    void resolvingToExistingProspect_learnsAttendeeDomains() {
+        stubFetch("conf-" + UUID.randomUUID(), "existing.example", "sam@existing.example");
+        UUID runId = meetIngestionService.onTranscriptGenerated("subscriptions/a", "ref-exist").orElseThrow();
+        Prospect existing = prospectService.createForMapping(account, user, "ExistingCo", List.of("other.example"));
+
+        Run resolved = pendingMappingService.resolve(runId, existing.getId(), null, account, user);
+
+        assertThat(resolved.getStatus()).isEqualTo(RunStatus.PENDING);
+        assertThat(resolved.getProspectId()).isEqualTo(existing.getId());
+        assertThat(prospectService.find(existing.getId()).orElseThrow().getDomains())
+                .contains("other.example", "existing.example");
+    }
+
+    @Test
+    void resolveRejectsAmbiguousChoiceAndForeignProspects() {
+        stubFetch("conf-" + UUID.randomUUID(), "reject.example", "kim@reject.example");
+        UUID runId = meetIngestionService.onTranscriptGenerated("subscriptions/a", "ref-reject").orElseThrow();
+
+        assertThatThrownBy(() -> pendingMappingService.resolve(runId, null, null, account, user))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> pendingMappingService.resolve(runId, UUID.randomUUID(), "AlsoNew", account, user))
+                .isInstanceOf(BadRequestException.class);
+
+        Prospect foreign = prospectService.createForMapping(UUID.randomUUID(), user, "Foreign", List.of());
+        assertThatThrownBy(() -> pendingMappingService.resolve(runId, foreign.getId(), null, account, user))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        assertThat(runs.findById(runId).orElseThrow().getStatus()).isEqualTo(RunStatus.PENDING_MAPPING);
     }
 
     private void stubFetch(String conferenceId, String domain, String email) {
