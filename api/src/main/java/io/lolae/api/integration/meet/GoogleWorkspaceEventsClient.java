@@ -14,15 +14,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Google Workspace Events adapter for the {@link WorkspaceEventsClient} port (FR-1.1/1.2). Creates, renews,
- * and deletes a user's Meet transcript subscription over {@link RestClient}, authenticated with that user's
- * access token. Active only when {@code lolae.meet.provider=meet}.
- *
- * <p>Live boundary (blocked on OAuth/Workspace verification): the subscription target-resource format for
- * "this user's meetings" and the create payload are confirmed against the Workspace Events + Meet events
- * docs at go-live; the shape here follows those docs but is unverified against a live tenant.
- */
 @Component
 @ConditionalOnProperty(prefix = "lolae.meet", name = "provider", havingValue = "meet")
 public class GoogleWorkspaceEventsClient implements WorkspaceEventsClient {
@@ -83,11 +74,7 @@ public class GoogleWorkspaceEventsClient implements WorkspaceEventsClient {
         return new Subscription(name, expireTime != null ? expireTime : now.plus(ttl));
     }
 
-    /**
-     * The existing subscription name from a 409 body, or {@code null} if this conflict is not a
-     * {@code SUBSCRIPTION_ALREADY_EXISTS} we can recover from. Google reports it in
-     * {@code error.details[].metadata.current_subscription}.
-     */
+    // Google reports the existing subscription in error.details[].metadata.current_subscription.
     private String existingSubscriptionName(HttpClientErrorException conflict) {
         JsonNode body;
         try {
@@ -116,8 +103,8 @@ public class GoogleWorkspaceEventsClient implements WorkspaceEventsClient {
 
     @Override
     public Instant renew(String accessToken, String subscriptionName, Duration ttl, Instant now) {
-        // subscriptionName is already a full resource path (subscriptions/{id}); expanding it through a
-        // {var} placeholder would percent-encode its slash into %2F and 404. Keep it a literal path segment.
+        // subscriptionName is a full resource path (subscriptions/{id}); a {var} placeholder would
+        // percent-encode its slash to %2F and 404, so it must stay a literal path segment.
         client.patch()
                 .uri(builder -> builder.path("/" + subscriptionName).queryParam("updateMask", "ttl").build())
                 .header("Authorization", "Bearer " + accessToken)
@@ -130,7 +117,6 @@ public class GoogleWorkspaceEventsClient implements WorkspaceEventsClient {
 
     @Override
     public void delete(String accessToken, String subscriptionName) {
-        // See renew: subscriptionName carries its own slash, so it must not go through a {var} placeholder.
         try {
             client.delete()
                     .uri(builder -> builder.path("/" + subscriptionName).build())
@@ -138,7 +124,7 @@ public class GoogleWorkspaceEventsClient implements WorkspaceEventsClient {
                     .retrieve()
                     .toBodilessEntity();
         } catch (HttpClientErrorException.NotFound e) {
-            // Already gone — deleting a subscription that no longer exists is an idempotent no-op.
+            // Already gone — deleting is an idempotent no-op.
         }
     }
 }

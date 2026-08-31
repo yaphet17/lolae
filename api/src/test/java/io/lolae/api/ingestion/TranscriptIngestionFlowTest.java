@@ -1,13 +1,13 @@
 package io.lolae.api.ingestion;
 
 import io.lolae.api.TestcontainersConfiguration;
-import io.lolae.api.run.Run;
-import io.lolae.api.run.RunRepository;
-import io.lolae.api.run.RunStatus;
+import io.lolae.api.run.domain.Run;
+import io.lolae.api.run.domain.RunRepository;
+import io.lolae.api.run.domain.RunStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
@@ -22,11 +22,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Ingestion HTTP contract (FR-1.4/1.5/1.6): a valid POST returns 202 + run_id and creates a PENDING run
- * stored in GCS; re-posting the same transcript creates no second run; unauthenticated/blank posts are
- * rejected. Pipeline execution (Analyst + Memory) is covered by {@code AnalystMemoryPipelineTest}.
- */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @AutoConfigureMockMvc

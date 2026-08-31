@@ -7,11 +7,6 @@ import com.tngtech.archunit.lang.ArchRule;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
-/**
- * Guards DC-2: vendor SDKs for the pluggable ports (Vertex/Spring AI, Jira, Slack, Google Meet) must
- * not be referenced outside their adapter homes. Rules use allowEmptyShould so they pass before the
- * vendor adapters exist (they arrive in later phases) and start biting the moment one leaks.
- */
 @AnalyzeClasses(packages = "io.lolae.api", importOptions = ImportOption.DoNotIncludeTests.class)
 class PortsAndAdaptersTest {
 

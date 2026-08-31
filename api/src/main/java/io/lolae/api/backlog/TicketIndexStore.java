@@ -13,11 +13,7 @@ import java.util.List;
 import java.util.StringJoiner;
 import java.util.UUID;
 
-/**
- * Native-SQL store over {@code ticket_embeddings}: keeps the pgvector {@code vector} type out of the
- * Hibernate mapping while still powering embedding-based dedup (FR-5.1). Embeddings are produced by the
- * {@link io.lolae.api.ai.LanguageModel} port (D3); this class only persists and cosine-searches them.
- */
+/** Native-SQL store over {@code ticket_embeddings}: keeps the pgvector type out of the Hibernate mapping. */
 @Repository
 public class TicketIndexStore {
 
@@ -30,7 +26,6 @@ public class TicketIndexStore {
         this.clock = clock;
     }
 
-    /** Records that {@code jiraKey} covers {@code featureLabel} for {@code prospectSlug}, with its embedding. */
     @Transactional
     public void insert(String jiraKey, String url, String featureLabel, String prospectSlug, float[] embedding) {
         Instant now = Instant.now(clock);
@@ -49,10 +44,6 @@ public class TicketIndexStore {
         query.executeUpdate();
     }
 
-    /**
-     * Nearest indexed tickets to {@code embedding} by cosine distance, closest first, keeping only those
-     * within {@code maxDistance} (0 = identical, 2 = opposite). {@code limit} caps the shortlist.
-     */
     @Transactional(readOnly = true)
     public List<Candidate> nearest(float[] embedding, int limit, double maxDistance) {
         Query query = em.createNativeQuery("""
@@ -80,7 +71,6 @@ public class TicketIndexStore {
         return candidates;
     }
 
-    /** Removes every indexed ticket. Used to reset dedup state between tests. */
     @Transactional
     public void deleteAll() {
         em.createNativeQuery("DELETE FROM ticket_embeddings").executeUpdate();
@@ -94,7 +84,6 @@ public class TicketIndexStore {
         return joiner.toString();
     }
 
-    /** A shortlisted dedup candidate: the ticket it points at plus its cosine distance to the query. */
     public record Candidate(String jiraKey, String url, String featureLabel, String prospectSlug, double distance) {
     }
 }

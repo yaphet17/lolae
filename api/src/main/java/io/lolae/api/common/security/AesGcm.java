@@ -2,20 +2,16 @@ package io.lolae.api.common.security;
 
 import io.lolae.api.common.exception.LolaeException;
 
-import javax.crypto.Cipher;
-import javax.crypto.SecretKey;
-import javax.crypto.spec.GCMParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Base64;
+import javax.crypto.Cipher;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
 
-/**
- * Shared AES-256-GCM helpers for encrypting secrets at rest. Ciphertext is {@code base64(iv || ct+tag)}.
- * Callers hold their own key (loaded from their own Secret Manager entry via {@link #parseKey}) and pass
- * it in, so each concern keeps a separate key while the crypto lives in one place.
- */
+/** AES-256-GCM helpers; ciphertext is {@code base64(iv || ct+tag)}. */
 public final class AesGcm {
 
     private static final int IV_BYTES = 12;
@@ -25,7 +21,7 @@ public final class AesGcm {
     private AesGcm() {
     }
 
-    /** Parses a base64 32-byte AES key; returns {@code null} for a blank value (feature not configured). */
+    /** Parses a base64 32-byte AES key; null for a blank value (feature not configured). */
     public static SecretKey parseKey(String base64Key, String propertyName) {
         if (base64Key == null || base64Key.isBlank()) {
             return null;

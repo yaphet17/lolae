@@ -3,17 +3,19 @@ package io.lolae.api.prep;
 import io.lolae.api.analysis.ObjectionType;
 import io.lolae.api.analysis.Party;
 import io.lolae.api.common.jpa.JsonMap;
-import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessage.Header;
 import io.lolae.api.messaging.TeamMessage.Section;
+import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessenger;
-import io.lolae.api.prospect.Commitment;
-import io.lolae.api.prospect.CommitmentStatus;
-import io.lolae.api.prospect.Contact;
-import io.lolae.api.prospect.FeatureInterest;
-import io.lolae.api.prospect.Objection;
-import io.lolae.api.prospect.ObjectionStatus;
-import io.lolae.api.prospect.Prospect;
+import io.lolae.api.prep.domain.PrepInput;
+import io.lolae.api.prep.service.Prep;
+import io.lolae.api.prospect.domain.Commitment;
+import io.lolae.api.prospect.domain.CommitmentStatus;
+import io.lolae.api.prospect.domain.Contact;
+import io.lolae.api.prospect.domain.FeatureInterest;
+import io.lolae.api.prospect.domain.Objection;
+import io.lolae.api.prospect.domain.ObjectionStatus;
+import io.lolae.api.prospect.domain.Prospect;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -21,11 +23,6 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * A6 prep-brief composition (FR-6.2, US-4): the prep brief is a deterministic vendor-neutral
- * {@link TeamMessage}, unit-testable with no Spring context. Proves it carries the relationship summary
- * (with grounded research), the open-commitments ledger, unresolved objections, and talking points.
- */
 class PrepBriefTest {
 
     private final CapturingMessenger messenger = new CapturingMessenger();

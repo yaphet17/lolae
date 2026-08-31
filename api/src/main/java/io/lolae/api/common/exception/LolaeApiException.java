@@ -5,10 +5,6 @@ import org.springframework.http.HttpStatus;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * Base of the Lolae exception hierarchy. Carries the HTTP status the central handler maps to and
- * an ordered bag of diagnostic properties that are logged (never returned to the client) for 5xx.
- */
 public class LolaeApiException extends RuntimeException {
 
     private final HttpStatus status;

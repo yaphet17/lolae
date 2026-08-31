@@ -6,11 +6,6 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The zero-touch resolution rule (FR-1.7): external attendee domains are everyone's domain except the
- * connected rep's own, so internal colleagues never look like a prospect and a rep-only call resolves to
- * nothing (→ handled elsewhere, not guessed).
- */
 class AttendeeDomainsTest {
 
     @Test

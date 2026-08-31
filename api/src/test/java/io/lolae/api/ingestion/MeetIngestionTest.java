@@ -7,14 +7,16 @@ import io.lolae.api.ai.CannedLanguageModel;
 import io.lolae.api.analysis.CallAnalysis;
 import io.lolae.api.analysis.CallType;
 import io.lolae.api.analysis.DealHealth;
-import io.lolae.api.ingestion.MeetingSource.FetchedTranscript;
-import io.lolae.api.prospect.Prospect;
-import io.lolae.api.prospect.ProspectService;
-import io.lolae.api.run.Run;
-import io.lolae.api.run.RunRepository;
-import io.lolae.api.run.RunService;
-import io.lolae.api.run.RunSource;
-import io.lolae.api.run.RunStatus;
+import io.lolae.api.ingestion.domain.MeetingSource.FetchedTranscript;
+import io.lolae.api.ingestion.domain.MeetingSource;
+import io.lolae.api.ingestion.service.MeetIngestionService;
+import io.lolae.api.prospect.domain.Prospect;
+import io.lolae.api.prospect.service.ProspectService;
+import io.lolae.api.run.domain.Run;
+import io.lolae.api.run.domain.RunRepository;
+import io.lolae.api.run.domain.RunSource;
+import io.lolae.api.run.domain.RunStatus;
+import io.lolae.api.run.service.RunService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -34,13 +36,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 
-/**
- * Phase 6 acceptance (FR-1.1/1.5/1.6/1.7), multi-tenant: a Meet transcript whose external attendee domain
- * is a known prospect of that tenant runs the full pipeline with no human action; an unknown domain is held
- * in pending-mapping rather than guessed (US-3); a domain known to a different tenant does not resolve
- * (isolation); a redelivered event for the same conference record is not reprocessed. Runs on the canned
- * model and mocked GCS/Pub/Sub, so no Google network is touched.
- */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @SpringBootTest

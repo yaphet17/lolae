@@ -12,11 +12,6 @@ import org.springframework.context.annotation.Configuration;
 
 import java.io.IOException;
 
-/**
- * Initializes the Firebase Admin SDK for Identity Platform token verification (D8). Uses Application
- * Default Credentials (Cloud Run service account in production; {@code gcloud auth application-default
- * login} locally). Created only when user auth is enabled.
- */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(prefix = "lolae.auth", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class FirebaseConfig {

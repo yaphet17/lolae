@@ -18,11 +18,6 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
 
-/**
- * Stateless security. The webhook path is guarded by {@link WebhookAuthFilter}; user-facing endpoints
- * require a verified Identity Platform token via {@link GipAuthenticationFilter}. When user auth is
- * disabled (local demo), the Firebase filter is absent and user endpoints are open.
- */
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
 public class SecurityConfig {
@@ -51,7 +46,7 @@ public class SecurityConfig {
                     auth.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll();
                     auth.requestMatchers("/actuator/health/**", "/actuator/info").permitAll();
                     auth.requestMatchers(HttpMethod.POST, "/v1/transcripts").permitAll();
-                    // OAuth redirect from Google carries no bearer token; the signed state authenticates it.
+                    // The OAuth redirect from Google carries no bearer token; the signed state authenticates it.
                     auth.requestMatchers(HttpMethod.GET, "/v1/integrations/meet/callback").permitAll();
                     if (authProperties.enabled()) {
                         auth.anyRequest().authenticated();
@@ -70,9 +65,6 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        // A pinned origin list (production) is matched exactly; the "*" default keeps the permissive
-        // pattern for local demo. Credentialed requests from arbitrary origins are only possible under
-        // the permissive default, never when an explicit origin list is configured (NFR-5).
         if (corsProperties.allowsAnyOrigin()) {
             configuration.setAllowedOriginPatterns(List.of("*"));
         } else {

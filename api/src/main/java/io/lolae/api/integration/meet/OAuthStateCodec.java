@@ -4,19 +4,19 @@ import io.lolae.api.common.exception.BadRequestException;
 import io.lolae.api.common.exception.LolaeException;
 import org.springframework.stereotype.Component;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 
 /**
- * Signs the OAuth {@code state} parameter so the callback is bound to the user who started the flow and
- * cannot be forged or replayed (CSRF). State is {@code base64url(ownerId|expiryEpoch).base64url(hmac)},
- * HMAC-SHA256 over the payload with the Meet token key. Verification is constant-time and expiry-checked.
+ * Signs the OAuth {@code state} so the callback is bound to the user who started the flow (CSRF).
+ * State is {@code base64url(ownerId|expiryEpoch).base64url(hmac-sha256)}; verification is
+ * constant-time and expiry-checked.
  */
 @Component
 public class OAuthStateCodec {
@@ -41,7 +41,6 @@ public class OAuthStateCodec {
         return encodedPayload + "." + ENCODER.encodeToString(sign(encodedPayload));
     }
 
-    /** Verifies signature + expiry and returns the ownerId the state was issued for. */
     public String verify(String state) {
         if (state == null || !state.contains(".")) {
             throw new BadRequestException("Invalid OAuth state");

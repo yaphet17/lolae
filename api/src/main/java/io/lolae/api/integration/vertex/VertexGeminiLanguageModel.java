@@ -23,12 +23,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * The Vertex Gemini adapter for the {@link LanguageModel} port (D3): the fleet's agents run on Google
- * ADK for Java, which uses the Gen AI SDK as its Gemini transport. Vendor types stay inside this
- * package (DC-2); agents see only the port. Active only when {@code lolae.ai.provider=vertex}, so tests
- * and local canned runs never touch it.
- */
 @Component
 @ConditionalOnProperty(prefix = "lolae.ai", name = "provider", havingValue = "vertex")
 public class VertexGeminiLanguageModel implements LanguageModel {
@@ -59,8 +53,6 @@ public class VertexGeminiLanguageModel implements LanguageModel {
 
     @Override
     public Grounded generateGrounded(String model, String prompt) {
-        // Google Search grounding is mandatory for the Researcher (FR-3.1): the googleSearch tool makes
-        // Gemini search the web and return grounding metadata, from which we lift the source URLs (FR-3.2).
         GenerateContentConfig config = GenerateContentConfig.builder()
                 .tools(Tool.builder().googleSearch(GoogleSearch.builder().build()).build())
                 .build();
@@ -96,7 +88,6 @@ public class VertexGeminiLanguageModel implements LanguageModel {
         return gemini.generateContent(request, false).blockingLast();
     }
 
-    /** Source URLs from the grounding metadata (FR-3.2), de-duplicated in first-seen order. */
     private List<String> sourcesOf(LlmResponse response) {
         Set<String> urls = new LinkedHashSet<>();
         response.groundingMetadata()

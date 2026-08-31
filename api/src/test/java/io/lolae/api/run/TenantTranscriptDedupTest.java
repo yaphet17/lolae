@@ -1,6 +1,9 @@
 package io.lolae.api.run;
 
 import io.lolae.api.TestcontainersConfiguration;
+import io.lolae.api.run.domain.Run;
+import io.lolae.api.run.domain.RunSource;
+import io.lolae.api.run.service.RunService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -11,11 +14,6 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Multi-tenant transcript-hash dedup (FR-1.6): the same transcript ingested by two accounts yields two
- * separate runs (no cross-account collision), the same account re-ingesting dedups, and the account-less
- * machine webhook dedups within its own null space.
- */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @SpringBootTest

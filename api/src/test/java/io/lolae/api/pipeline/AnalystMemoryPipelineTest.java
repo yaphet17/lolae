@@ -9,18 +9,18 @@ import io.lolae.api.analysis.CallType;
 import io.lolae.api.analysis.DealHealth;
 import io.lolae.api.analysis.ObjectionType;
 import io.lolae.api.analysis.Party;
-import io.lolae.api.prospect.Objection;
-import io.lolae.api.prospect.ObjectionRepository;
-import io.lolae.api.prospect.ObjectionStatus;
-import io.lolae.api.prospect.Prospect;
-import io.lolae.api.prospect.ProspectRepository;
-import io.lolae.api.run.ActionStatus;
-import io.lolae.api.run.PipelineAgent;
-import io.lolae.api.run.Run;
-import io.lolae.api.run.RunRepository;
-import io.lolae.api.run.RunService;
-import io.lolae.api.run.RunSource;
-import io.lolae.api.run.RunStatus;
+import io.lolae.api.prospect.domain.Objection;
+import io.lolae.api.prospect.domain.ObjectionRepository;
+import io.lolae.api.prospect.domain.ObjectionStatus;
+import io.lolae.api.prospect.domain.Prospect;
+import io.lolae.api.prospect.domain.ProspectRepository;
+import io.lolae.api.run.domain.ActionStatus;
+import io.lolae.api.run.domain.PipelineAgent;
+import io.lolae.api.run.domain.Run;
+import io.lolae.api.run.domain.RunRepository;
+import io.lolae.api.run.domain.RunSource;
+import io.lolae.api.run.domain.RunStatus;
+import io.lolae.api.run.service.RunService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -36,12 +36,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 
-/**
- * Phase 2 acceptance (FR-2/FR-4): call 1 builds a prospect from the analysis; call 2 for the same
- * prospect computes deltas — a resolved objection and stage progression — against the persisted memory.
- * Also proves skip-and-log (NFR-3): an un-analyzable run completes with the Analyst and Memory steps
- * skipped and no prospect written. Runs on canned fixtures, so no Vertex/ADK network is touched.
- */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @SpringBootTest

@@ -1,6 +1,6 @@
 package io.lolae.api.integration.jira;
 
-import io.lolae.api.identity.CurrentPrincipal;
+import io.lolae.api.identity.domain.CurrentPrincipal;
 import io.lolae.api.integration.connection.Connection;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -12,10 +12,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Per-user Jira connection endpoints (US-1). All are user-facing (GIP-guarded); Jira is connected per
- * member within their account. The API token is write-only — {@code status} never returns it.
- */
 @RestController
 @RequestMapping("/v1/integrations/jira")
 public class JiraConnectionController {

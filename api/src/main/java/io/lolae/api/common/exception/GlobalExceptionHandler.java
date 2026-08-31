@@ -14,11 +14,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.util.stream.Collectors;
 
-/**
- * Central RFC 7807 handler. 5xx returns a generic message while the real cause (with diagnostic
- * properties) is logged; 4xx passes the exception message through. No transcript content is ever
- * placed in a response (NFR-5).
- */
 @Order(-2)
 @RestControllerAdvice
 public class GlobalExceptionHandler {

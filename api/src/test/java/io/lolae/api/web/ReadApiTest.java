@@ -9,8 +9,9 @@ import io.lolae.api.analysis.CallType;
 import io.lolae.api.analysis.DealHealth;
 import io.lolae.api.analysis.ObjectionType;
 import io.lolae.api.analysis.Party;
-import io.lolae.api.run.RunSource;
-import io.lolae.api.run.RunService;
+import io.lolae.api.identity.service.IdentityService;
+import io.lolae.api.run.domain.RunSource;
+import io.lolae.api.run.service.RunService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -35,12 +36,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Phase 5 read/upload API (FR-7, US-7): after a pipeline run, the prospect list, prospect detail (with
- * objection/commitment ledgers), run log, and run detail (with the ledger deep-link URLs) are served,
- * and the user-facing upload returns 202 + run id. Auth is disabled in the test profile, so these run
- * without a token; canned/log adapters mean no network.
- */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
@@ -60,10 +55,10 @@ class ReadApiTest {
     private RunService runService;
 
     @Autowired
-    private io.lolae.api.identity.IdentityService identity;
+    private IdentityService identity;
 
-    private java.util.UUID accountId;
-    private java.util.UUID userId;
+    private UUID accountId;
+    private UUID userId;
 
     @BeforeEach
     void setUp() {
@@ -110,7 +105,7 @@ class ReadApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].id", hasItem(runId.toString())));
 
-        // The run detail exposes the ledger deep-link URLs the UI links to (US-7).
+        // The run detail exposes the ledger deep-link URLs the UI links to.
         mockMvc.perform(get("/v1/runs/" + runId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.actions.length()", greaterThanOrEqualTo(1)))

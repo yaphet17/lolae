@@ -7,12 +7,12 @@ import io.lolae.api.ai.CannedLanguageModel;
 import io.lolae.api.analysis.CallAnalysis;
 import io.lolae.api.analysis.CallType;
 import io.lolae.api.analysis.DealHealth;
-import io.lolae.api.run.Action;
-import io.lolae.api.run.ActionRepository;
-import io.lolae.api.run.ActionType;
-import io.lolae.api.run.RunSource;
-import io.lolae.api.run.RunService;
-import io.lolae.api.run.RunStatus;
+import io.lolae.api.run.domain.Action;
+import io.lolae.api.run.domain.ActionRepository;
+import io.lolae.api.run.domain.ActionType;
+import io.lolae.api.run.domain.RunSource;
+import io.lolae.api.run.domain.RunStatus;
+import io.lolae.api.run.service.RunService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -28,11 +28,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 
-/**
- * FR-5.3 / DC-3: with {@code lolae.dry-run=true} (and the default log providers) a run completes with its
- * Jira and Slack actions recorded but marked {@code simulated=true} — no external call, no flag checked
- * in business logic (the log adapters report {@code simulated()} and the orchestrator records it).
- */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @SpringBootTest(properties = "lolae.dry-run=true")
