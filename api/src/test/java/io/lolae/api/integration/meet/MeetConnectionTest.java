@@ -90,6 +90,33 @@ class MeetConnectionTest {
     }
 
     @Test
+    void callback_whenSubscriptionAlreadyExists_deletesOrphanAndRecreates() {
+        Instant expiry = Instant.parse("2026-09-05T00:00:00Z");
+        when(workspaceEvents.create(any(), any(), any(), any(), any()))
+                .thenThrow(new WorkspaceEventsClient.SubscriptionAlreadyExistsException("subscriptions/orphan"))
+                .thenReturn(new Subscription("subscriptions/fresh", expiry));
+
+        Connection connection = service.handleCallback("code-xyz", stateCodec.issue("owner-3"));
+
+        assertThat(MeetConnections.status(connection)).isEqualTo(ConnectionStatus.ACTIVE);
+        assertThat(MeetConnections.subscriptionName(connection)).isEqualTo("subscriptions/fresh");
+        // The orphan is deleted with the freshly exchanged access token before the retry.
+        verify(workspaceEvents).delete(eq("access-1"), eq("subscriptions/orphan"));
+    }
+
+    @Test
+    void callback_whenSubscriptionStillConflictsAfterDelete_degrades() {
+        when(workspaceEvents.create(any(), any(), any(), any(), any()))
+                .thenThrow(new WorkspaceEventsClient.SubscriptionAlreadyExistsException("subscriptions/orphan"));
+
+        Connection connection = service.handleCallback("code-xyz", stateCodec.issue("owner-4"));
+
+        assertThat(MeetConnections.status(connection)).isEqualTo(ConnectionStatus.DEGRADED);
+        assertThat(connections.refreshToken(connection)).isEqualTo("refresh-1");
+        verify(workspaceEvents).delete(eq("access-1"), eq("subscriptions/orphan"));
+    }
+
+    @Test
     void callback_whenSubscriptionCreateFails_degradesButKeepsTokens() {
         when(workspaceEvents.create(any(), any(), any(), any(), any()))
                 .thenThrow(new RuntimeException("workspace events down"));

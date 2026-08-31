@@ -99,8 +99,7 @@ public class MeetConnectionService {
         Instant now = Instant.now(clock);
         try {
             String targetResource = resolveTargetResource(tokens.userId());
-            Subscription subscription = workspaceEvents.create(tokens.accessToken(), targetResource,
-                    properties.notificationTopic(), properties.subscriptionTtl(), now);
+            Subscription subscription = createSubscription(tokens.accessToken(), targetResource, now);
             log.info("meet connection account={} subscription={} active", owner.accountId(), subscription.name());
             return connections.saveActive(owner.accountId(), owner.userId(), tokens.refreshToken(),
                     tokens.email(), targetResource, subscription.name(), subscription.expireTime());
@@ -109,6 +108,24 @@ public class MeetConnectionService {
                     owner.accountId(), t.toString());
             return connections.saveDegraded(owner.accountId(), owner.userId(), tokens.refreshToken(),
                     tokens.email());
+        }
+    }
+
+    /**
+     * Creates the user's Workspace Events subscription, recovering from the one-per-user conflict: Google allows
+     * a single subscription per user, so a leftover from a prior connect (or a wiped-then-reconnected account)
+     * makes {@code create} fail with {@code SUBSCRIPTION_ALREADY_EXISTS}. Delete that orphan and recreate once,
+     * so the subscription is guaranteed to point at our current topic and TTL. A second conflict propagates.
+     */
+    private Subscription createSubscription(String accessToken, String targetResource, Instant now) {
+        try {
+            return workspaceEvents.create(accessToken, targetResource,
+                    properties.notificationTopic(), properties.subscriptionTtl(), now);
+        } catch (WorkspaceEventsClient.SubscriptionAlreadyExistsException e) {
+            log.info("meet subscription {} already exists; deleting orphan and recreating", e.subscriptionName());
+            workspaceEvents.delete(accessToken, e.subscriptionName());
+            return workspaceEvents.create(accessToken, targetResource,
+                    properties.notificationTopic(), properties.subscriptionTtl(), now);
         }
     }
 
