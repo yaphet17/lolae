@@ -30,7 +30,7 @@ class PrepServiceTest {
         when(signals.postNewSignals()).thenReturn(List.of());
 
         FailFirstMessenger messenger = new FailFirstMessenger();
-        Prep prep = new Prep(account -> messenger, new PrepProperties("#prep", 3, "prep.tick", "prep.tick.sub"));
+        Prep prep = new Prep(account -> messenger, new PrepProperties("#prep", 3, "prep.tick", "prep.tick.sub", 12, 8));
 
         PrepSummary summary = new PrepService(prospects, prep, signals).runTick();
 

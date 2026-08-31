@@ -3,15 +3,20 @@ package io.lolae.api.crm;
 import io.lolae.api.ai.AiProperties;
 import io.lolae.api.ai.CannedLanguageModel;
 import io.lolae.api.analysis.CallAnalysis;
+import io.lolae.api.analysis.CallAnalysis.ActionItem;
+import io.lolae.api.analysis.CallAnalysis.Participant;
 import io.lolae.api.analysis.CallType;
 import io.lolae.api.analysis.DealHealth;
+import io.lolae.api.analysis.Party;
 import io.lolae.api.crm.CrmProvider.CrmObject;
 import io.lolae.api.crm.CrmProvider.CrmObjectType;
+import io.lolae.api.crm.CrmProvider.StageOption;
 import io.lolae.api.crm.domain.CrmChange;
 import io.lolae.api.crm.domain.CrmChangeKind;
 import io.lolae.api.crm.domain.CrmProposal;
 import io.lolae.api.crm.domain.CrmProposalRepository;
 import io.lolae.api.crm.domain.CrmProposalStatus;
+import io.lolae.api.crm.domain.CrmTaskDraft;
 import io.lolae.api.crm.domain.MatchedBy;
 import io.lolae.api.prospect.domain.Contact;
 import io.lolae.api.prospect.domain.Prospect;
@@ -19,6 +24,10 @@ import io.lolae.api.run.domain.Run;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -40,14 +49,25 @@ class CrmSyncServiceTest {
     private final CrmProperties properties = new CrmProperties("hubspot", "lolae_summary", "https://api.hubapi.com");
     private CrmSyncService service;
 
+    // A Wednesday, so "+3 business days" lands on the following Monday without crossing DST.
+    private final Clock clock = Clock.fixed(Instant.parse("2026-09-02T12:00:00Z"), ZoneOffset.UTC);
+
     @BeforeEach
     void setUp() {
         CrmProviders providers = accountId -> Optional.of(provider);
-        CrmSummaryAgent summaryAgent = new CrmSummaryAgent(model, new AiProperties("canned", "gemini", Map.of()));
-        service = new CrmSyncService(providers, repository, summaryAgent, properties);
+        AiProperties ai = new AiProperties("canned", "gemini", Map.of());
+        CrmSummaryAgent summaryAgent = new CrmSummaryAgent(model, ai);
+        CrmActionAgent actionAgent = new CrmActionAgent(model, ai);
+        service = new CrmSyncService(providers, repository, summaryAgent, actionAgent, properties, clock);
         when(repository.save(any(CrmProposal.class))).thenAnswer(inv -> inv.getArgument(0));
         when(repository.findByRunId(any())).thenReturn(Optional.empty());
     }
+
+    private static final List<StageOption> STAGES = List.of(
+            new StageOption("lead", "Lead", 1),
+            new StageOption("salesqualifiedlead", "Sales Qualified Lead", 3),
+            new StageOption("opportunity", "Opportunity", 4),
+            new StageOption("customer", "Customer", 5));
 
     @Test
     void proposesSummaryAddAndFieldFills_whenContactFoundByEmailHasNoSummary() {
@@ -168,6 +188,107 @@ class CrmSyncServiceTest {
         assertThat(provider.updated).isNull();
     }
 
+    @Test
+    void proposesLifecycleAdvance_whenAgentPicksAForwardStage() {
+        provider.contactByEmail = Optional.of(new CrmObject(CrmObjectType.CONTACT, "501", "Jane Doe",
+                Map.of("email", "jane@acme.com", "lifecyclestage", "lead")));
+        provider.stages = STAGES;
+        model.enqueue(new CrmActionDraft("salesqualifiedlead", List.of()));
+        Run run = meetRun(List.of("jane@acme.com"));
+        Prospect prospect = new Prospect().setName("Acme").setContacts(List.of()).setDomains(List.of());
+
+        CrmProposal saved = service.propose(run, analysis("Strong discovery."), null, prospect,
+                service.resolveTarget(run, prospect).orElseThrow()).orElseThrow();
+
+        CrmChange lifecycle = change(saved, "lifecyclestage");
+        assertThat(lifecycle.kind()).isEqualTo(CrmChangeKind.LIFECYCLE_UPDATE);
+        assertThat(lifecycle.currentValue()).isEqualTo("lead");
+        assertThat(lifecycle.proposedValue()).isEqualTo("salesqualifiedlead");
+        assertThat(lifecycle.label()).contains("Lead").contains("Sales Qualified Lead");
+    }
+
+    @Test
+    void ignoresLifecycleRegression_whenAgentPicksABackwardStage() {
+        provider.contactByEmail = Optional.of(new CrmObject(CrmObjectType.CONTACT, "501", "Jane Doe",
+                Map.of("email", "jane@acme.com", "lifecyclestage", "opportunity")));
+        provider.stages = STAGES;
+        // Allowed forward stage is only "customer"; the agent's backward pick must be dropped.
+        model.enqueue(new CrmActionDraft("lead", List.of()));
+        Run run = meetRun(List.of("jane@acme.com"));
+        Prospect prospect = new Prospect().setName("Acme").setContacts(List.of()).setDomains(List.of());
+
+        CrmProposal saved = service.propose(run, analysis("Follow-up."), null, prospect,
+                service.resolveTarget(run, prospect).orElseThrow()).orElseThrow();
+
+        assertThat(kinds(saved)).doesNotContain(CrmChangeKind.LIFECYCLE_UPDATE);
+    }
+
+    @Test
+    void proposesTasks_fromRepOwnedActionItems_withOwnerAndDueDate() {
+        provider.contactByEmail = Optional.of(new CrmObject(CrmObjectType.CONTACT, "501", "Jane Doe",
+                Map.of("email", "jane@acme.com", "hubspot_owner_id", "77")));
+        List<Participant> participants = List.of(
+                new Participant("Sam Rep", "AE", Party.US),
+                new Participant("Jane Doe", "VP Eng", Party.PROSPECT));
+        List<ActionItem> items = List.of(
+                new ActionItem("Sam Rep", "Send the pricing deck", "in 2 days", "we'll send it"),
+                new ActionItem("Jane Doe", "Loop in procurement", "next week", "I'll ask them"));
+        model.enqueue(new CrmActionDraft(null,
+                List.of(new CrmActionDraft.Task("Send pricing deck", "Include enterprise tier", "in 2 days", "HIGH"))));
+        Run run = meetRun(List.of("jane@acme.com"));
+        Prospect prospect = new Prospect().setName("Acme").setContacts(List.of()).setDomains(List.of());
+
+        CrmProposal saved = service.propose(run, analysis("Pricing discussion.", participants, items), null,
+                prospect, service.resolveTarget(run, prospect).orElseThrow()).orElseThrow();
+
+        CrmChange task = saved.getChanges().stream()
+                .filter(c -> c.kind() == CrmChangeKind.TASK_CREATE).findFirst().orElseThrow();
+        assertThat(task.task().title()).isEqualTo("Send pricing deck");
+        assertThat(task.task().priority()).isEqualTo(CrmTaskDraft.Priority.HIGH);
+        assertThat(task.task().ownerId()).isEqualTo("77");
+        assertThat(task.task().dueAt()).isEqualTo(Instant.parse("2026-09-04T09:00:00Z"));
+    }
+
+    @Test
+    void applyWritesLifecycleAndCreatesSelectedTasks() {
+        CrmTaskDraft taskDraft = new CrmTaskDraft("Send pricing deck", null,
+                Instant.parse("2026-09-04T09:00:00Z"), CrmTaskDraft.Priority.HIGH, "77");
+        CrmProposal proposal = new CrmProposal()
+                .setAccountId(ACCOUNT).setObjectType(CrmObjectType.CONTACT).setExternalObjectId("501")
+                .setStatus(CrmProposalStatus.PROPOSED)
+                .setChanges(List.of(
+                        new CrmChange("lifecyclestage", "lifecyclestage", "Lifecycle stage: Lead → SQL",
+                                CrmChangeKind.LIFECYCLE_UPDATE, "lead", "salesqualifiedlead"),
+                        new CrmChange("task:0", null, "Task: Send pricing deck",
+                                CrmChangeKind.TASK_CREATE, null, "Send pricing deck", taskDraft)));
+        UUID id = UUID.randomUUID();
+        when(repository.findByIdAndAccountId(id, ACCOUNT)).thenReturn(Optional.of(proposal));
+
+        CrmProposal applied = service.apply(id, List.of("lifecyclestage", "task:0"), ACCOUNT, USER);
+
+        assertThat(provider.updated).containsExactly(Map.entry("lifecyclestage", "salesqualifiedlead"));
+        assertThat(provider.tasks).containsExactly(taskDraft);
+        assertThat(applied.getStatus()).isEqualTo(CrmProposalStatus.APPLIED);
+    }
+
+    @Test
+    void applyCreatesTaskWithoutAnyPropertyWrite() {
+        CrmTaskDraft taskDraft = new CrmTaskDraft("Send pricing deck", null, null,
+                CrmTaskDraft.Priority.MEDIUM, null);
+        CrmProposal proposal = new CrmProposal()
+                .setAccountId(ACCOUNT).setObjectType(CrmObjectType.CONTACT).setExternalObjectId("501")
+                .setStatus(CrmProposalStatus.PROPOSED)
+                .setChanges(List.of(new CrmChange("task:0", null, "Task: Send pricing deck",
+                        CrmChangeKind.TASK_CREATE, null, "Send pricing deck", taskDraft)));
+        UUID id = UUID.randomUUID();
+        when(repository.findByIdAndAccountId(id, ACCOUNT)).thenReturn(Optional.of(proposal));
+
+        service.apply(id, List.of("task:0"), ACCOUNT, USER);
+
+        assertThat(provider.updated).isNull();
+        assertThat(provider.tasks).containsExactly(taskDraft);
+    }
+
     private Run meetRun(List<String> emails) {
         return new Run().setAccountId(ACCOUNT).setCreatedByUserId(USER).setContactEmails(emails);
     }
@@ -177,8 +298,12 @@ class CrmSyncServiceTest {
     }
 
     private CallAnalysis analysis(String summary) {
-        return new CallAnalysis("Acme", CallType.DISCOVERY, List.of(), List.of(), List.of(), List.of(),
-                List.of(), List.of(), List.of(), DealHealth.STRONG, summary);
+        return analysis(summary, List.of(), List.of());
+    }
+
+    private CallAnalysis analysis(String summary, List<Participant> participants, List<ActionItem> items) {
+        return new CallAnalysis("Acme", CallType.DISCOVERY, participants, List.of(), List.of(), List.of(),
+                List.of(), List.of(), items, DealHealth.STRONG, summary);
     }
 
     private List<CrmChangeKind> kinds(CrmProposal proposal) {
@@ -194,9 +319,11 @@ class CrmSyncServiceTest {
         private Optional<CrmObject> companyByDomain = Optional.empty();
         private Optional<CrmObject> companyByName = Optional.empty();
         private List<CrmObject> companyContacts = List.of();
+        private List<StageOption> stages = List.of();
         private CrmObjectType updatedType;
         private String updatedId;
         private Map<String, String> updated;
+        private final List<CrmTaskDraft> tasks = new ArrayList<>();
 
         @Override
         public void ensureSummaryProperties() {
@@ -223,10 +350,21 @@ class CrmSyncServiceTest {
         }
 
         @Override
+        public List<StageOption> lifecycleStages(CrmObjectType objectType) {
+            return stages;
+        }
+
+        @Override
         public void updateObject(CrmObjectType objectType, String objectId, Map<String, String> properties) {
             this.updatedType = objectType;
             this.updatedId = objectId;
             this.updated = properties;
+        }
+
+        @Override
+        public void createTask(CrmTaskDraft task, CrmObjectType associatedType, String associatedObjectId) {
+            this.updatedId = associatedObjectId;
+            tasks.add(task);
         }
     }
 }

@@ -123,11 +123,22 @@ public class Backlog extends Agent<BacklogInput, BacklogResult> {
         String contacts = prospect.getContacts().stream().map(Contact::name)
                 .filter(n -> n != null && !n.isBlank()).reduce((a, b) -> a + ", " + b).orElse("—");
         return """
-                *Problem:* %s
+                ## Problem
+
+                %s
+
                 > %s
-                *Prospect:* %s — stage %s, deal health %s
-                *Contacts:* %s%s
-                *Business impact:* %s""".formatted(
+
+                ## Prospect
+
+                - **Company:** %s
+                - **Stage:** %s
+                - **Deal health:** %s
+                - **Contacts:** %s%s
+
+                ## Business impact
+
+                %s""".formatted(
                 orDash(request.interpretation()),
                 orDash(request.quote()),
                 prospect.getName(),
@@ -150,7 +161,7 @@ public class Backlog extends Agent<BacklogInput, BacklogResult> {
         if (crm.companyName() != null && !crm.companyName().isBlank()) {
             parts.add(crm.companyName());
         }
-        return parts.isEmpty() ? "" : "\n*CRM:* " + String.join(" · ", parts);
+        return parts.isEmpty() ? "" : "\n- **CRM:** " + String.join(" · ", parts);
     }
 
     private String recurrenceComment(CallAnalysis.FeatureRequest request, BacklogInput input) {

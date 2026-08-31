@@ -22,4 +22,18 @@ public final class Markdown {
     public static String orDash(String value) {
         return value == null || value.isBlank() ? "—" : value;
     }
+
+    /** A traffic-light dot for a deal-health label, so the reader gets the signal at a glance. */
+    public static String healthDot(String health) {
+        if (health == null) {
+            return "⚪";
+        }
+        return switch (health.trim().toUpperCase()) {
+            case "STRONG" -> "🟢";
+            case "PROMISING" -> "🟡";
+            case "AT_RISK", "AT-RISK" -> "🟠";
+            case "STALLED" -> "🔴";
+            default -> "⚪";
+        };
+    }
 }
