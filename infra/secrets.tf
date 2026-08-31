@@ -34,42 +34,6 @@ resource "google_secret_manager_secret_version" "db_password" {
   secret_data = var.db_password
 }
 
-# Jira / Slack action tokens (Phase 3, FR-5). Container always exists in production; the version is
-# written only when the token is supplied, so live actions can be turned on without a code change.
-resource "google_secret_manager_secret" "jira_token" {
-  count     = var.provision_compute ? 1 : 0
-  secret_id = "lolae-jira-token"
-
-  replication {
-    auto {}
-  }
-
-  depends_on = [google_project_service.services]
-}
-
-resource "google_secret_manager_secret_version" "jira_token" {
-  count       = var.provision_compute && var.jira_token != "" ? 1 : 0
-  secret      = google_secret_manager_secret.jira_token[0].id
-  secret_data = var.jira_token
-}
-
-resource "google_secret_manager_secret" "slack_token" {
-  count     = var.provision_compute ? 1 : 0
-  secret_id = "lolae-slack-token"
-
-  replication {
-    auto {}
-  }
-
-  depends_on = [google_project_service.services]
-}
-
-resource "google_secret_manager_secret_version" "slack_token" {
-  count       = var.provision_compute && var.slack_token != "" ? 1 : 0
-  secret      = google_secret_manager_secret.slack_token[0].id
-  secret_data = var.slack_token
-}
-
 # Google Meet OAuth (Phase 6, SaaS): the client secret and the refresh-token encryption key. Containers
 # always exist in production; versions are written only when supplied, so Meet turns on without a code change.
 resource "google_secret_manager_secret" "meet_oauth_client_secret" {
