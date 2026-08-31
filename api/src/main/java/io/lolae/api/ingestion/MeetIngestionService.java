@@ -1,8 +1,6 @@
 package io.lolae.api.ingestion;
 
 import io.lolae.api.common.jpa.JsonMap;
-import io.lolae.api.identity.CurrentPrincipal;
-import io.lolae.api.identity.IdentityService;
 import io.lolae.api.ingestion.MeetingSource.FetchedTranscript;
 import io.lolae.api.prospect.Prospect;
 import io.lolae.api.prospect.ProspectService;
@@ -36,19 +34,16 @@ public class MeetIngestionService {
     private final RunService runService;
     private final TranscriptStore transcriptStore;
     private final TranscriptEventPublisher publisher;
-    private final IdentityService identityService;
     private final Clock clock;
 
     public MeetIngestionService(MeetingSource meetingSource, ProspectService prospectService,
                                 RunService runService, TranscriptStore transcriptStore,
-                                TranscriptEventPublisher publisher, IdentityService identityService,
-                                Clock clock) {
+                                TranscriptEventPublisher publisher, Clock clock) {
         this.meetingSource = meetingSource;
         this.prospectService = prospectService;
         this.runService = runService;
         this.transcriptStore = transcriptStore;
         this.publisher = publisher;
-        this.identityService = identityService;
         this.clock = clock;
     }
 
@@ -72,16 +67,10 @@ public class MeetIngestionService {
             return Optional.of(byConference.get().getId());
         }
 
-        // The connection owner's Identity Platform uid identifies which account this Meet call belongs to.
-        // Resolving it (idempotently) maps the OAuth connection back to its internal user + account, so the
-        // run is scoped to that account and visible to its members.
-        UUID accountId = null;
-        UUID ownerUserId = null;
-        if (transcript.tenantId() != null) {
-            CurrentPrincipal owner = identityService.resolve(transcript.tenantId(), null, null);
-            accountId = owner.accountId();
-            ownerUserId = owner.userId();
-        }
+        // The Meet connection already carries its owning account/user, so the run is account-scoped and
+        // stamped exactly like an upload — no identity lookup needed here.
+        UUID accountId = transcript.accountId();
+        UUID ownerUserId = transcript.createdByUserId();
 
         String hash = TranscriptHashing.sha256(transcript.content());
         Optional<Run> byHash = runService.findByTranscriptHashForAccount(accountId, hash);

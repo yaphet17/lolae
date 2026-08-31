@@ -2,6 +2,7 @@ package io.lolae.api.integration.meet;
 
 import io.lolae.api.common.exception.LolaeException;
 import io.lolae.api.ingestion.MeetingSource;
+import io.lolae.api.integration.connection.Connection;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -52,12 +53,12 @@ public class GoogleMeetMeetingSource implements MeetingSource {
 
     @Override
     public Optional<FetchedTranscript> fetch(String subscriptionName, String transcriptRef) {
-        Optional<MeetConnection> connection = connections.findBySubscription(subscriptionName);
+        Optional<Connection> connection = connections.findBySubscription(subscriptionName);
         if (connection.isEmpty()) {
             log.warn("Meet event for unknown subscription {} — no connection to route to", subscriptionName);
             return Optional.empty();
         }
-        MeetConnection owner = connection.get();
+        Connection owner = connection.get();
         String token = credentials.accessTokenFor(owner);
 
         String conferenceId = conferenceIdOf(transcriptRef);
@@ -73,9 +74,9 @@ public class GoogleMeetMeetingSource implements MeetingSource {
         Instant occurredAt = parseInstant(conference.path("startTime").asString(null));
 
         List<String> attendeeEmails = calendarAttendees(owner, conference, occurredAt, token);
-        Set<String> domains = AttendeeDomains.external(attendeeEmails, owner.getGoogleEmail());
-        return Optional.of(new FetchedTranscript(
-                owner.getOwnerId(), conferenceId, content, domains, attendeeEmails, occurredAt));
+        Set<String> domains = AttendeeDomains.external(attendeeEmails, MeetConnections.googleEmail(owner));
+        return Optional.of(new FetchedTranscript(owner.getAccountId(), owner.getUserId(),
+                conferenceId, content, domains, attendeeEmails, occurredAt));
     }
 
     private String fetchContent(String transcriptRef, String token) {
@@ -100,7 +101,7 @@ public class GoogleMeetMeetingSource implements MeetingSource {
      * scanning the user's events around the meeting time for one whose Meet code matches, then returns the
      * attendee emails. Empty on any gap — the run then lands in pending-mapping (US-3).
      */
-    private List<String> calendarAttendees(MeetConnection owner, JsonNode conference, Instant occurredAt,
+    private List<String> calendarAttendees(Connection owner, JsonNode conference, Instant occurredAt,
                                             String token) {
         List<String> emails = new ArrayList<>();
         if (occurredAt == null) {

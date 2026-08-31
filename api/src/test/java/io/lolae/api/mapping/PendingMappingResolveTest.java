@@ -7,8 +7,6 @@ import io.lolae.api.ai.CannedLanguageModel;
 import io.lolae.api.analysis.CallAnalysis;
 import io.lolae.api.analysis.CallType;
 import io.lolae.api.analysis.DealHealth;
-import io.lolae.api.identity.CurrentPrincipal;
-import io.lolae.api.identity.IdentityService;
 import io.lolae.api.ingestion.MeetIngestionService;
 import io.lolae.api.ingestion.MeetingSource;
 import io.lolae.api.ingestion.MeetingSource.FetchedTranscript;
@@ -47,7 +45,9 @@ import static org.mockito.ArgumentMatchers.any;
 @SpringBootTest
 class PendingMappingResolveTest {
 
-    private static final String TENANT = "tenant-a";
+    // The Meet connection carries its owning account/user; the source stub supplies them directly.
+    private final UUID account = UUID.randomUUID();
+    private final UUID user = UUID.randomUUID();
 
     @MockitoBean
     private MeetingSource meetingSource;
@@ -73,21 +73,11 @@ class PendingMappingResolveTest {
     @Autowired
     private RunRepository runs;
 
-    @Autowired
-    private IdentityService identityService;
-
-    private UUID account;
-    private UUID user;
-
     @BeforeEach
     void setUp() {
         canned.reset();
         Mockito.when(storage.readAllBytes(any(BlobId.class)))
                 .thenReturn("transcript".getBytes(StandardCharsets.UTF_8));
-        // The Meet connection owner (TENANT uid) maps to an internal account; the queue is account-scoped.
-        CurrentPrincipal owner = identityService.resolve(TENANT, null, null);
-        account = owner.accountId();
-        user = owner.userId();
     }
 
     @Test
@@ -128,7 +118,7 @@ class PendingMappingResolveTest {
 
     private void stubFetch(String conferenceId, String domain, String email) {
         Mockito.when(meetingSource.fetch(any(), any())).thenReturn(Optional.of(new FetchedTranscript(
-                TENANT, conferenceId, "Meet transcript " + conferenceId, Set.of(domain),
+                account, user, conferenceId, "Meet transcript " + conferenceId, Set.of(domain),
                 List.of(email), Instant.now())));
     }
 
