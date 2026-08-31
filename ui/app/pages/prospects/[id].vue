@@ -109,7 +109,7 @@ async function runPrep() {
             <li v-for="(o, i) in prospect.objections" :key="i" class="flex items-start justify-between gap-2">
               <span>
                 <span class="font-medium">{{ o.type }}</span>
-                <span class="text-muted"> — “{{ o.quote }}”</span>
+                <span class="text-muted">: “{{ o.quote }}”</span>
               </span>
               <CommonBadge :label="titleCase(o.status)" :tone="o.status === 'RESOLVED' ? 'positive' : 'warning'" />
             </li>
@@ -144,7 +144,7 @@ async function runPrep() {
           <ul class="space-y-1 text-sm">
             <li v-for="(f, i) in prospect.featureInterests" :key="i">
               <span class="font-medium">{{ f.label }}</span>
-              <span v-if="f.quote" class="text-muted"> — “{{ f.quote }}”</span>
+              <span v-if="f.quote" class="text-muted">: “{{ f.quote }}”</span>
             </li>
           </ul>
         </section>

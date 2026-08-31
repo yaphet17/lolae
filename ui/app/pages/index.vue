@@ -4,8 +4,8 @@ definePageMeta({ layout: false })
 useHead({ title: 'Follow-up, handled' })
 
 const steps = [
-  { n: '1', title: 'The meeting ends', body: 'Lolae pulls the transcript from Google Meet automatically — or take any transcript by upload.' },
-  { n: '2', title: 'Agents analyze and remember', body: 'Commitments, objections, and feature asks land in a durable prospect memory — with verbatim quotes, never overwritten.' },
+  { n: '1', title: 'The meeting ends', body: 'Lolae pulls the transcript from Google Meet automatically, or take any transcript by upload.' },
+  { n: '2', title: 'Agents analyze and remember', body: 'Commitments, objections, and feature asks land in a durable prospect memory, with verbatim quotes, never overwritten.' },
   { n: '3', title: 'Actions actually happen', body: 'Product asks become deduped Jira tickets; a briefing lands in Slack with links to everything that was done.' },
   { n: '4', title: 'The next call is prepped', body: 'Before you dial in, a prep brief recalls open commitments, unresolved objections, and fresh account research.' },
 ]
@@ -40,7 +40,7 @@ const steps = [
           Your meeting ends. Your agents get to work.
         </h1>
         <p class="max-w-md text-lg leading-relaxed text-muted">
-          Lolae listens to every sales call, remembers what was promised, files the tickets, and briefs your team in Slack — before you're back at your desk.
+          Lolae listens to every sales call, remembers what was promised, files the tickets, and briefs your team in Slack, before you're back at your desk.
         </p>
         <div class="flex flex-wrap items-center gap-3.5">
           <NuxtLink to="/signup" class="btn-primary px-7 py-3.5 text-base">
@@ -65,11 +65,11 @@ const steps = [
             </p>
           </div>
           <p class="text-sm font-bold">
-            Acme Corp — post-call brief
+            Acme Corp: post-call brief
           </p>
           <ul class="space-y-2 text-[13px] leading-snug text-[#55463f]">
             <li class="flex gap-2">
-              <span class="font-bold text-success">✓</span><span>3 commitments tracked — demo env due Friday</span>
+              <span class="font-bold text-success">✓</span><span>3 commitments tracked: demo env due Friday</span>
             </li>
             <li class="flex gap-2">
               <span class="font-bold text-success">✓</span><span>Objection logged: security review timeline</span>
@@ -102,7 +102,7 @@ const steps = [
             <span class="rounded-full border border-white/15 px-2.5 py-1 text-[11px] font-semibold text-[#8fe0b4]">Warm</span>
           </div>
           <p class="text-xs leading-relaxed text-[#c9b8af]">
-            Next call prepped — 2 open commitments, 1 unresolved objection
+            Next call prepped: 2 open commitments, 1 unresolved objection
           </p>
         </div>
       </div>
@@ -174,9 +174,6 @@ const steps = [
       <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-10">
         <AppLogo size="sm" />
         <div class="flex flex-wrap items-center gap-7 text-sm text-muted">
-          <a href="#" class="text-muted hover:text-ink">Privacy</a>
-          <a href="#" class="text-muted hover:text-ink">Terms</a>
-          <a href="#" class="text-muted hover:text-ink">Security</a>
           <span>© 2026 Lolae</span>
         </div>
       </div>

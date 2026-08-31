@@ -26,7 +26,7 @@ async function checkNow(announce = true) {
       await navigateTo('/prospects')
     }
     else if (announce) {
-      notice.value = 'Not verified yet — click the link in the email, then try again.'
+      notice.value = 'Not verified yet. Click the link in the email, then try again.'
     }
   }
   finally {
@@ -43,7 +43,7 @@ async function resend() {
     notice.value = 'Verification email sent. Check your inbox (and spam).'
   }
   catch {
-    error.value = 'Could not send the email — wait a moment and try again.'
+    error.value = 'Could not send the email. Wait a moment and try again.'
   }
   finally {
     resending.value = false
@@ -84,7 +84,7 @@ onBeforeUnmount(() => clearInterval(timer))
 
     <div class="space-y-3">
       <button class="btn-primary w-full" :disabled="checking" @click="checkNow()">
-        {{ checking ? 'Checking…' : "I've verified — continue" }}
+        {{ checking ? 'Checking…' : "I've verified, continue" }}
       </button>
       <button
         class="w-full rounded-lg border border-line px-4 py-2 text-sm font-medium text-ink hover:bg-canvas disabled:opacity-60"
