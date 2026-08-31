@@ -1,5 +1,9 @@
 package io.lolae.api.mapping;
 
+import io.lolae.api.mapping.service.PendingMappingService;
+import io.lolae.api.mapping.web.ResolveMappingRequest;
+import io.lolae.api.mapping.web.ResolveMappingResponse;
+
 import com.google.cloud.storage.BlobId;
 import com.google.cloud.storage.Storage;
 import io.lolae.api.TestcontainersConfiguration;
@@ -7,15 +11,15 @@ import io.lolae.api.ai.CannedLanguageModel;
 import io.lolae.api.analysis.CallAnalysis;
 import io.lolae.api.analysis.CallType;
 import io.lolae.api.analysis.DealHealth;
-import io.lolae.api.ingestion.MeetIngestionService;
-import io.lolae.api.ingestion.MeetingSource;
-import io.lolae.api.ingestion.MeetingSource.FetchedTranscript;
-import io.lolae.api.prospect.Prospect;
-import io.lolae.api.prospect.ProspectService;
-import io.lolae.api.run.Run;
-import io.lolae.api.run.RunRepository;
-import io.lolae.api.run.RunService;
-import io.lolae.api.run.RunStatus;
+import io.lolae.api.ingestion.service.MeetIngestionService;
+import io.lolae.api.ingestion.domain.MeetingSource;
+import io.lolae.api.ingestion.domain.MeetingSource.FetchedTranscript;
+import io.lolae.api.prospect.domain.Prospect;
+import io.lolae.api.prospect.service.ProspectService;
+import io.lolae.api.run.domain.Run;
+import io.lolae.api.run.domain.RunRepository;
+import io.lolae.api.run.service.RunService;
+import io.lolae.api.run.domain.RunStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;

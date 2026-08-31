@@ -1,7 +1,7 @@
 package io.lolae.api.integration.meet;
 
 import io.lolae.api.common.exception.LolaeException;
-import io.lolae.api.ingestion.MeetingSource;
+import io.lolae.api.ingestion.domain.MeetingSource;
 import io.lolae.api.integration.connection.Connection;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

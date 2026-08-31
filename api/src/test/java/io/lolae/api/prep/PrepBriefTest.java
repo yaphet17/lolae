@@ -1,5 +1,8 @@
 package io.lolae.api.prep;
 
+import io.lolae.api.prep.domain.PrepInput;
+import io.lolae.api.prep.service.Prep;
+
 import io.lolae.api.analysis.ObjectionType;
 import io.lolae.api.analysis.Party;
 import io.lolae.api.common.jpa.JsonMap;
@@ -7,13 +10,13 @@ import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessage.Header;
 import io.lolae.api.messaging.TeamMessage.Section;
 import io.lolae.api.messaging.TeamMessenger;
-import io.lolae.api.prospect.Commitment;
-import io.lolae.api.prospect.CommitmentStatus;
-import io.lolae.api.prospect.Contact;
-import io.lolae.api.prospect.FeatureInterest;
-import io.lolae.api.prospect.Objection;
-import io.lolae.api.prospect.ObjectionStatus;
-import io.lolae.api.prospect.Prospect;
+import io.lolae.api.prospect.domain.Commitment;
+import io.lolae.api.prospect.domain.CommitmentStatus;
+import io.lolae.api.prospect.domain.Contact;
+import io.lolae.api.prospect.domain.FeatureInterest;
+import io.lolae.api.prospect.domain.Objection;
+import io.lolae.api.prospect.domain.ObjectionStatus;
+import io.lolae.api.prospect.domain.Prospect;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

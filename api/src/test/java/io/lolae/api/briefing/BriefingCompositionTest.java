@@ -10,8 +10,8 @@ import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessage.Header;
 import io.lolae.api.messaging.TeamMessage.Section;
 import io.lolae.api.messaging.TeamMessenger;
-import io.lolae.api.prospect.Deltas;
-import io.lolae.api.prospect.Prospect;
+import io.lolae.api.prospect.domain.Deltas;
+import io.lolae.api.prospect.domain.Prospect;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

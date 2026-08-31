@@ -1,9 +1,9 @@
 package io.lolae.api.ingestion;
 
 import io.lolae.api.TestcontainersConfiguration;
-import io.lolae.api.run.Run;
-import io.lolae.api.run.RunRepository;
-import io.lolae.api.run.RunStatus;
+import io.lolae.api.run.domain.Run;
+import io.lolae.api.run.domain.RunRepository;
+import io.lolae.api.run.domain.RunStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;

@@ -9,8 +9,8 @@ import io.lolae.api.analysis.CallType;
 import io.lolae.api.analysis.DealHealth;
 import io.lolae.api.analysis.ObjectionType;
 import io.lolae.api.analysis.Party;
-import io.lolae.api.run.RunSource;
-import io.lolae.api.run.RunService;
+import io.lolae.api.run.domain.RunSource;
+import io.lolae.api.run.service.RunService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -54,7 +54,7 @@ class ReadApiTest {
     private RunService runService;
 
     @Autowired
-    private io.lolae.api.identity.IdentityService identity;
+    private io.lolae.api.identity.service.IdentityService identity;
 
     private java.util.UUID accountId;
     private java.util.UUID userId;

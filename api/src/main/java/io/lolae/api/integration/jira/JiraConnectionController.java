@@ -1,6 +1,6 @@
 package io.lolae.api.integration.jira;
 
-import io.lolae.api.identity.CurrentPrincipal;
+import io.lolae.api.identity.domain.CurrentPrincipal;
 import io.lolae.api.integration.connection.Connection;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;

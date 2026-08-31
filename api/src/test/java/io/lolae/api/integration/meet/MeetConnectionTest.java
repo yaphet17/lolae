@@ -2,8 +2,8 @@ package io.lolae.api.integration.meet;
 
 import io.lolae.api.TestcontainersConfiguration;
 import io.lolae.api.common.exception.BadRequestException;
-import io.lolae.api.identity.CurrentPrincipal;
-import io.lolae.api.identity.IdentityService;
+import io.lolae.api.identity.domain.CurrentPrincipal;
+import io.lolae.api.identity.service.IdentityService;
 import io.lolae.api.integration.connection.Connection;
 import io.lolae.api.integration.meet.GoogleOAuthClient.OAuthTokens;
 import io.lolae.api.integration.meet.WorkspaceEventsClient.Subscription;

@@ -16,7 +16,7 @@ class GoogleCloudLoggingFormatterTest {
 
     @Test
     void emitsSeverityMessageAndRunCorrelationAsJson() {
-        LoggingEvent event = new LoggingEvent("fqcn", context.getLogger("io.lolae.api.run.Orchestrator"),
+        LoggingEvent event = new LoggingEvent("fqcn", context.getLogger("io.lolae.api.run.service.Orchestrator"),
                 Level.INFO, "agent=analyst step=succeeded", null, null);
         event.setMDCPropertyMap(Map.of("run", "run-123", "agent", "analyst", "tenant", "uid-9"));
 

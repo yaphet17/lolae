@@ -1,6 +1,6 @@
 package io.lolae.api.integration.meet;
 
-import io.lolae.api.identity.CurrentPrincipal;
+import io.lolae.api.identity.domain.CurrentPrincipal;
 import io.lolae.api.integration.connection.Connection;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

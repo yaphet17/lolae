@@ -1,7 +1,7 @@
 package io.lolae.api.backlog;
 
 import io.lolae.api.analysis.CallAnalysis;
-import io.lolae.api.prospect.Prospect;
+import io.lolae.api.prospect.domain.Prospect;
 
 import java.time.Instant;
 import java.util.Set;

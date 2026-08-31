@@ -12,8 +12,8 @@ import io.lolae.api.messaging.TeamMessage.Section;
 import io.lolae.api.messaging.TeamMessenger;
 import io.lolae.api.messaging.TeamMessenger.MessageRef;
 import io.lolae.api.messaging.TeamMessengers;
-import io.lolae.api.prospect.Deltas;
-import io.lolae.api.prospect.Prospect;
+import io.lolae.api.prospect.domain.Deltas;
+import io.lolae.api.prospect.domain.Prospect;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
