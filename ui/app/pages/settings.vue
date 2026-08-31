@@ -60,18 +60,21 @@ async function runPrep() {
     </div>
 
     <section class="card flex items-center justify-between gap-4 p-4">
-      <div>
-        <p class="text-sm font-medium">
-          Google Meet
-        </p>
-        <p class="text-xs text-muted">
-          <template v-if="meet?.connected">
-            Connected as {{ meet.email }} — new calls are ingested automatically.
-          </template>
-          <template v-else>
-            Connect your Google account so meeting transcripts flow in with no manual upload.
-          </template>
-        </p>
+      <div class="flex items-center gap-3">
+        <img src="/logos/meet.svg" alt="" class="h-10 w-10 shrink-0 object-contain">
+        <div>
+          <p class="text-sm font-medium">
+            Google Meet
+          </p>
+          <p class="text-xs text-muted">
+            <template v-if="meet?.connected">
+              Connected as {{ meet.email }}. New calls are ingested automatically.
+            </template>
+            <template v-else>
+              Connect your Google account so meeting transcripts flow in with no manual upload.
+            </template>
+          </p>
+        </div>
       </div>
       <div class="flex shrink-0 items-center gap-3">
         <CommonBadge

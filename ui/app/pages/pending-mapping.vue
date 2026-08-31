@@ -17,7 +17,7 @@ const { data: mappings, pending, error, refresh } = await useAsyncData<PendingMa
 )
 
 async function onResolved() {
-  notice.value = 'Prospect matched — the call is running.'
+  notice.value = 'Prospect matched. The call is running.'
   await refresh()
 }
 </script>
