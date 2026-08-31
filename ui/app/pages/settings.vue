@@ -100,6 +100,8 @@ async function runPrep() {
 
     <SettingsSlackCard />
 
+    <SettingsHubspotCard />
+
     <section class="card flex items-center justify-between gap-4 p-4">
       <div>
         <p class="text-sm font-medium">

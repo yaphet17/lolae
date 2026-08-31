@@ -57,7 +57,8 @@ public class RunService {
 
     @Transactional
     public Run createMeetPending(UUID accountId, UUID createdByUserId, UUID prospectId, String conferenceId,
-                                 String transcriptHash, String transcriptUri, Instant occurredAt) {
+                                 String transcriptHash, String transcriptUri, Instant occurredAt,
+                                 List<String> contactEmails) {
         Run run = new Run()
                 .setStatus(RunStatus.PENDING)
                 .setSource(RunSource.MEET)
@@ -67,14 +68,15 @@ public class RunService {
                 .setMeetConferenceId(conferenceId)
                 .setTranscriptHash(transcriptHash)
                 .setTranscriptUri(transcriptUri)
-                .setOccurredAt(occurredAt);
+                .setOccurredAt(occurredAt)
+                .setContactEmails(contactEmails);
         return runs.save(run);
     }
 
     @Transactional
     public Run createMeetPendingMapping(UUID accountId, UUID createdByUserId, String conferenceId,
                                         String transcriptHash, String transcriptUri, Instant occurredAt,
-                                        JsonMap pendingContext) {
+                                        JsonMap pendingContext, List<String> contactEmails) {
         Run run = new Run()
                 .setStatus(RunStatus.PENDING_MAPPING)
                 .setSource(RunSource.MEET)
@@ -84,7 +86,8 @@ public class RunService {
                 .setTranscriptHash(transcriptHash)
                 .setTranscriptUri(transcriptUri)
                 .setOccurredAt(occurredAt)
-                .setPendingContext(pendingContext);
+                .setPendingContext(pendingContext)
+                .setContactEmails(contactEmails);
         return runs.save(run);
     }
 

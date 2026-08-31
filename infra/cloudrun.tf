@@ -96,6 +96,13 @@ resource "google_cloud_run_v2_service" "api" {
         name  = "LOLAE_MESSENGER_PROVIDER"
         value = local.enable_integrations ? "slack" : "log"
       }
+      # CRM (HubSpot) reuses the same encryption key as Jira/Slack (its Private App token is stored in the
+      # generic connection store); with the key present the tenant resolver is active, else the log
+      # provider keeps the CRM step dormant.
+      env {
+        name  = "LOLAE_CRM_PROVIDER"
+        value = local.enable_integrations ? "hubspot" : "log"
+      }
       env {
         name  = "LOLAE_AI_PROVIDER"
         value = "vertex"

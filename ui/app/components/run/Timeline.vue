@@ -9,6 +9,7 @@ const labels: Record<ActionType, string> = {
   JIRA_UPDATE: 'Jira ticket updated',
   SLACK_POST: 'Briefing posted',
   PROFILE_WRITE: 'Prospect memory updated',
+  CRM_SYNC: 'CRM update proposed',
 }
 
 // Only external side effects carry a deep-link the user should follow (US-7). Log-adapter refs

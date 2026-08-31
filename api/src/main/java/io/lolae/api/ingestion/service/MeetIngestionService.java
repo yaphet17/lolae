@@ -73,7 +73,7 @@ public class MeetIngestionService {
         Optional<Prospect> prospect = prospectService.resolveByDomain(accountId, transcript.attendeeDomains());
         if (prospect.isPresent()) {
             Run run = runService.createMeetPending(accountId, ownerUserId, prospect.get().getId(),
-                    transcript.conferenceId(), hash, uri, occurred);
+                    transcript.conferenceId(), hash, uri, occurred, transcript.attendeeEmails());
             publisher.publish(run.getId());
             log.info("meet conference={} account={} resolved to prospect={} run={} — pipeline queued",
                     transcript.conferenceId(), accountId, prospect.get().getId(), run.getId());
@@ -83,7 +83,7 @@ public class MeetIngestionService {
         JsonMap pendingContext = JsonMap.of("attendeeDomains", new ArrayList<>(transcript.attendeeDomains()))
                 .and("attendeeEmails", List.copyOf(transcript.attendeeEmails()));
         Run run = runService.createMeetPendingMapping(accountId, ownerUserId,
-                transcript.conferenceId(), hash, uri, occurred, pendingContext);
+                transcript.conferenceId(), hash, uri, occurred, pendingContext, transcript.attendeeEmails());
         log.info("meet conference={} account={} unresolved domains={} run={} — held in pending-mapping",
                 transcript.conferenceId(), accountId, transcript.attendeeDomains(), run.getId());
         return Optional.of(run.getId());

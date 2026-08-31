@@ -9,6 +9,10 @@ import io.lolae.api.backlog.TicketTrackers;
 import io.lolae.api.briefing.Briefing;
 import io.lolae.api.briefing.BriefingInput;
 import io.lolae.api.common.jpa.JsonMap;
+import io.lolae.api.crm.CrmContext;
+import io.lolae.api.crm.CrmSyncService;
+import io.lolae.api.crm.CrmTarget;
+import io.lolae.api.crm.domain.CrmProposal;
 import io.lolae.api.ingestion.service.TranscriptStore;
 import io.lolae.api.messaging.TeamMessenger.MessageRef;
 import io.lolae.api.messaging.TeamMessengers;
@@ -34,6 +38,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Component
 public class Orchestrator {
@@ -51,12 +56,14 @@ public class Orchestrator {
     private final SignalService signalService;
     private final TicketTrackers trackers;
     private final TeamMessengers messengers;
+    private final CrmSyncService crmSyncService;
     private final ObjectMapper objectMapper;
 
     public Orchestrator(ActionLedger ledger, TranscriptStore transcriptStore, Analyst analyst,
                         MemoryAgent memoryAgent, ProspectService prospectService, Researcher researcher,
                         Backlog backlog, Briefing briefing, SignalService signalService,
-                        TicketTrackers trackers, TeamMessengers messengers, ObjectMapper objectMapper) {
+                        TicketTrackers trackers, TeamMessengers messengers, CrmSyncService crmSyncService,
+                        ObjectMapper objectMapper) {
         this.ledger = ledger;
         this.transcriptStore = transcriptStore;
         this.analyst = analyst;
@@ -68,6 +75,7 @@ public class Orchestrator {
         this.signalService = signalService;
         this.trackers = trackers;
         this.messengers = messengers;
+        this.crmSyncService = crmSyncService;
         this.objectMapper = objectMapper;
     }
 
@@ -78,9 +86,49 @@ public class Orchestrator {
         Prospect prospect = memory == null ? null
                 : prospectService.find(memory.prospectId()).orElse(null);
         ResearchResult research = research(run, analysis, prospect, skipped);
-        BacklogResult backlogResult = groom(run, analysis, prospect, skipped);
+        // Resolve the CRM record once (guarded): it enriches the ticket + briefing and, after the run,
+        // seeds the change proposal the user approves before anything is written back to the CRM.
+        CrmTarget crmTarget = resolveCrmTarget(run, prospect);
+        CrmContext crmContext = crmTarget == null ? null : crmSyncService.toContext(crmTarget, prospect);
+        BacklogResult backlogResult = groom(run, analysis, prospect, crmContext, skipped);
         recordSignals(run, prospect, backlogResult);
-        brief(run, analysis, memory, prospect, backlogResult, research, skipped);
+        brief(run, analysis, memory, prospect, backlogResult, research, crmContext, skipped);
+        syncCrm(run, analysis, memory, prospect, crmTarget, skipped);
+    }
+
+    private CrmTarget resolveCrmTarget(Run run, Prospect prospect) {
+        try {
+            return crmSyncService.resolveTarget(run, prospect).orElse(null);
+        } catch (Throwable t) {
+            log.warn("run={} agent=crm resolve failed reason={}", run.getId(), t.toString());
+            return null;
+        }
+    }
+
+    private void syncCrm(Run run, CallAnalysis analysis, MemoryResult memory, Prospect prospect,
+                         CrmTarget crmTarget, List<String> skipped) {
+        // No CRM connected for this account ⇒ the step is dormant; don't clutter the ledger.
+        if (!crmSyncService.isConnected(run.getAccountId())) {
+            return;
+        }
+        try {
+            Deltas deltas = memory == null ? null : memory.deltas();
+            Optional<CrmProposal> proposal = crmSyncService.propose(run, analysis, deltas, prospect, crmTarget);
+            int changes = proposal.map(p -> p.getChanges().size()).orElse(0);
+            JsonMap detail = JsonMap.of("matched", crmTarget != null).and("changes", changes);
+            if (crmTarget != null) {
+                detail.and("object", crmTarget.object().type().name()).and("label", crmTarget.object().label());
+            }
+            ledger.record(run, PipelineAgent.CRM, ActionType.CRM_SYNC, ActionStatus.SUCCEEDED,
+                    proposal.map(p -> p.getId().toString()).orElse(null), detail, false);
+            log.info("run={} agent=crm step=succeeded matched={} changesProposed={}",
+                    run.getId(), crmTarget != null, changes);
+        } catch (Throwable t) {
+            ledger.record(run, PipelineAgent.CRM, ActionType.CRM_SYNC, ActionStatus.SKIPPED,
+                    null, JsonMap.of("error", t.getClass().getSimpleName()), false);
+            log.warn("run={} agent=crm step=skipped reason={}", run.getId(), t.toString());
+            skipped.add("CRM");
+        }
     }
 
     private CallAnalysis analyze(Run run, List<String> skipped) {
@@ -177,7 +225,8 @@ public class Orchestrator {
         }
     }
 
-    private BacklogResult groom(Run run, CallAnalysis analysis, Prospect prospect, List<String> skipped) {
+    private BacklogResult groom(Run run, CallAnalysis analysis, Prospect prospect, CrmContext crmContext,
+                                List<String> skipped) {
         if (analysis == null || prospect == null) {
             ledger.record(run, PipelineAgent.BACKLOG, ActionType.AGENT_STEP, ActionStatus.SKIPPED,
                     null, JsonMap.of("reason", analysis == null ? "no analysis" : "no prospect"), false);
@@ -186,7 +235,7 @@ public class Orchestrator {
         }
         try {
             BacklogResult result = backlog.invoke(new BacklogInput(run.getAccountId(), run.getCreatedByUserId(),
-                    analysis, prospect, run.getOccurredAtOrCreated(), ledger.actionedFeatures(run)));
+                    analysis, prospect, run.getOccurredAtOrCreated(), ledger.actionedFeatures(run), crmContext));
             boolean simulated = trackers.forOwner(run.getAccountId(), run.getCreatedByUserId()).simulated();
             int created = 0;
             int commented = 0;
@@ -222,7 +271,8 @@ public class Orchestrator {
     }
 
     private void brief(Run run, CallAnalysis analysis, MemoryResult memory, Prospect prospect,
-                       BacklogResult backlogResult, ResearchResult research, List<String> skipped) {
+                       BacklogResult backlogResult, ResearchResult research, CrmContext crmContext,
+                       List<String> skipped) {
         if (ledger.hasSucceeded(run, ActionType.SLACK_POST)) {
             log.info("run={} agent=briefing already posted — skipping redelivered briefing", run.getId());
             return;
@@ -231,7 +281,7 @@ public class Orchestrator {
             Deltas deltas = memory == null ? null : memory.deltas();
             String researchHighlights = research != null && research.identified() ? research.highlights() : null;
             MessageRef ref = briefing.invoke(new BriefingInput(run.getAccountId(), prospect, analysis, deltas,
-                    backlogResult, researchHighlights, skipped));
+                    backlogResult, researchHighlights, skipped, crmContext));
             ledger.record(run, PipelineAgent.BRIEFING, ActionType.SLACK_POST, ActionStatus.SUCCEEDED,
                     ref.ref(), JsonMap.of("channel", ref.channel()).and("url", ref.url()),
                     messengers.forAccount(run.getAccountId()).simulated());
