@@ -47,7 +47,7 @@ class PrepBriefTest {
         prep.invoke(new PrepInput(prospect, List.of(objection), List.of(commitment)));
 
         assertThat(messenger.channel).isEqualTo("#prep");
-        assertThat(header(messenger.captured)).isEqualTo("Prep: Acme");
+        assertThat(header(messenger.captured)).isEqualTo("Prep · Acme");
         String body = sections(messenger.captured);
         assertThat(body).contains("Series B fintech");
         assertThat(body).contains("Open commitments");

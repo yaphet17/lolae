@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static io.lolae.api.messaging.Markdown.bullets;
+import static io.lolae.api.messaging.Markdown.healthDot;
 import static io.lolae.api.messaging.Markdown.orDash;
 
 @Component
@@ -48,10 +49,11 @@ public class Prep extends Agent<PrepInput, MessageRef> {
     private TeamMessage compose(PrepInput input) {
         Prospect prospect = input.prospect();
         List<Block> blocks = new ArrayList<>();
-        blocks.add(new Header("Prep: " + prospect.getName()));
-        blocks.add(new Context("Stage: %s  ·  Deal health: %s".formatted(
-                orDash(prospect.getStage()), orDash(prospect.getDealHealth()))));
+        blocks.add(new Header("Prep · " + prospect.getName()));
+        blocks.add(new Context("📍 Stage: *%s*   ·   %s Deal health: *%s*".formatted(
+                orDash(prospect.getStage()), healthDot(prospect.getDealHealth()), orDash(prospect.getDealHealth()))));
 
+        blocks.add(new Divider());
         blocks.add(new Section(relationshipSummary(prospect)));
 
         String commitments = commitmentsSection(input.openCommitments());
@@ -66,7 +68,7 @@ public class Prep extends Agent<PrepInput, MessageRef> {
         List<String> talkingPoints = talkingPoints(input);
         if (!talkingPoints.isEmpty()) {
             blocks.add(new Divider());
-            blocks.add(new Section("*Suggested talking points*\n" + bullets(talkingPoints)));
+            blocks.add(new Section("🎯 *Suggested talking points*\n" + bullets(talkingPoints)));
         }
 
         return new TeamMessage("Prep brief: " + prospect.getName(), blocks);
@@ -89,7 +91,7 @@ public class Prep extends Agent<PrepInput, MessageRef> {
         if (research != null && !research.toString().isBlank()) {
             body += "\n" + research;
         }
-        return "*Relationship*\n" + body;
+        return "🤝 *Relationship*\n" + body;
     }
 
     private String commitmentsSection(List<Commitment> commitments) {
@@ -99,9 +101,9 @@ public class Prep extends Agent<PrepInput, MessageRef> {
         List<String> lines = new ArrayList<>();
         for (Commitment c : commitments) {
             String due = c.getDueHint() == null || c.getDueHint().isBlank() ? "" : " (" + c.getDueHint() + ")";
-            lines.add(c.getMadeBy() + ": " + c.getText() + due);
+            lines.add("*" + c.getMadeBy() + "* — " + c.getText() + due);
         }
-        return "*Open commitments*\n" + bullets(lines);
+        return "📌 *Open commitments*\n" + bullets(lines);
     }
 
     private String objectionsSection(List<Objection> objections) {
@@ -110,9 +112,9 @@ public class Prep extends Agent<PrepInput, MessageRef> {
         }
         List<String> lines = new ArrayList<>();
         for (Objection o : objections) {
-            lines.add(o.getType() + ": \"" + orDash(o.getQuote()) + "\"");
+            lines.add("*" + o.getType() + "* — \"" + orDash(o.getQuote()) + "\"");
         }
-        return "*Unresolved objections*\n" + bullets(lines);
+        return "⚠️ *Unresolved objections*\n" + bullets(lines);
     }
 
     private List<String> talkingPoints(PrepInput input) {
