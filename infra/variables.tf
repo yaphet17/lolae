@@ -97,53 +97,6 @@ variable "github_repository" {
   default     = "yaphet17/lolae"
 }
 
-# Jira / Slack action integrations (Phase 3, FR-5). Secrets are supplied out-of-band; the non-secret
-# fields configure the adapters. Live actions turn on only when the token(s) are provided — otherwise
-# the service keeps the log providers and stays deployable.
-variable "jira_token" {
-  description = "Jira Cloud API token for the TicketTracker adapter. Supplied out-of-band, never committed."
-  type        = string
-  default     = ""
-  sensitive   = true
-}
-
-variable "jira_base_url" {
-  description = "Jira Cloud site base URL, e.g. https://your-site.atlassian.net."
-  type        = string
-  default     = ""
-}
-
-variable "jira_email" {
-  description = "Atlassian account email paired with the Jira API token for Basic auth."
-  type        = string
-  default     = ""
-}
-
-variable "jira_project_key" {
-  description = "Jira project key the Backlog agent files issues into (e.g. LOL)."
-  type        = string
-  default     = ""
-}
-
-variable "jira_issue_type" {
-  description = "Default Jira issue type for created tickets."
-  type        = string
-  default     = "Task"
-}
-
-variable "slack_token" {
-  description = "Slack bot token for the TeamMessenger adapter. Supplied out-of-band, never committed."
-  type        = string
-  default     = ""
-  sensitive   = true
-}
-
-variable "slack_channel" {
-  description = "Channel the per-run briefing is posted to (Slack channel id or #name)."
-  type        = string
-  default     = "#lolae-briefings"
-}
-
 # Google Meet SaaS (per-user OAuth, Phase 6). The client id/redirect are non-secret config; the client
 # secret and the refresh-token encryption key go to Secret Manager. Meet turns on only when all four are
 # supplied — otherwise the service keeps provider=noop and stays deployable.

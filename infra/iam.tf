@@ -70,20 +70,6 @@ resource "google_secret_manager_secret_iam_member" "db_password_accessor" {
   member    = local.runtime_sa
 }
 
-resource "google_secret_manager_secret_iam_member" "jira_token_accessor" {
-  count     = var.provision_compute ? 1 : 0
-  secret_id = google_secret_manager_secret.jira_token[0].id
-  role      = "roles/secretmanager.secretAccessor"
-  member    = local.runtime_sa
-}
-
-resource "google_secret_manager_secret_iam_member" "slack_token_accessor" {
-  count     = var.provision_compute ? 1 : 0
-  secret_id = google_secret_manager_secret.slack_token[0].id
-  role      = "roles/secretmanager.secretAccessor"
-  member    = local.runtime_sa
-}
-
 resource "google_secret_manager_secret_iam_member" "meet_oauth_client_secret_accessor" {
   count     = var.provision_compute ? 1 : 0
   secret_id = google_secret_manager_secret.meet_oauth_client_secret[0].id

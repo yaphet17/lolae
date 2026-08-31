@@ -160,12 +160,6 @@ resource "google_cloud_run_v2_service" "api" {
           }
         }
       }
-      # App-level default channel name for briefings/prep. Each connected tenant overrides it with their
-      # own channel; this is the fallback the log adapter records against.
-      env {
-        name  = "LOLAE_BRIEFING_CHANNEL"
-        value = var.slack_channel
-      }
       # Encrypts the Slack/Jira credentials each tenant connects (multi-tenant SaaS, Phase 8).
       dynamic "env" {
         for_each = local.enable_integrations ? [1] : []
@@ -212,8 +206,6 @@ resource "google_cloud_run_v2_service" "api" {
     google_project_service.services,
     google_secret_manager_secret_version.db_password,
     google_secret_manager_secret_version.webhook_token,
-    google_secret_manager_secret_version.jira_token,
-    google_secret_manager_secret_version.slack_token,
     google_secret_manager_secret_version.meet_oauth_client_secret,
     google_secret_manager_secret_version.meet_token_key,
   ]
