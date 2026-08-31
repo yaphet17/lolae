@@ -11,8 +11,13 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class JiraTicketTracker implements TicketTracker {
+
+    private static final Pattern HEADING = Pattern.compile("^(#{1,6})\\s+(.+)$");
+    private static final Pattern BOLD = Pattern.compile("\\*\\*(.+?)\\*\\*");
 
     private final JiraConfig config;
     private final RestClient client;
@@ -110,20 +115,87 @@ public class JiraTicketTracker implements TicketTracker {
         return jql.toString();
     }
 
+    // Renders a small Markdown subset (## headings, **bold**, "- " bullets, "> " quotes) to ADF
+    // so the tickets Lolae composes read as structured issues rather than a wall of text.
     private Map<String, Object> adf(String text) {
-        List<Map<String, Object>> paragraphs = new ArrayList<>();
-        for (String line : (text == null ? "" : text).split("\n")) {
-            String trimmed = line.strip();
-            if (!trimmed.isEmpty()) {
-                paragraphs.add(Map.of("type", "paragraph",
-                        "content", List.of(Map.of("type", "text", "text", trimmed))));
+        List<Map<String, Object>> blocks = new ArrayList<>();
+        String[] lines = (text == null ? "" : text).split("\n", -1);
+        int i = 0;
+        while (i < lines.length) {
+            String line = lines[i].strip();
+            if (line.isEmpty()) {
+                i++;
+                continue;
+            }
+            Matcher heading = HEADING.matcher(line);
+            if (heading.matches()) {
+                blocks.add(Map.of("type", "heading",
+                        "attrs", Map.of("level", Math.min(heading.group(1).length(), 6)),
+                        "content", inline(heading.group(2))));
+                i++;
+            } else if (isBullet(line)) {
+                List<Map<String, Object>> items = new ArrayList<>();
+                while (i < lines.length && isBullet(lines[i].strip())) {
+                    items.add(Map.of("type", "listItem", "content", List.of(
+                            Map.of("type", "paragraph", "content", inline(stripBullet(lines[i].strip()))))));
+                    i++;
+                }
+                blocks.add(Map.of("type", "bulletList", "content", items));
+            } else if (line.startsWith(">")) {
+                List<Map<String, Object>> quoted = new ArrayList<>();
+                while (i < lines.length && lines[i].strip().startsWith(">")) {
+                    String body = lines[i].strip().substring(1).strip();
+                    if (!body.isEmpty()) {
+                        quoted.add(Map.of("type", "paragraph", "content", inline(body)));
+                    }
+                    i++;
+                }
+                if (!quoted.isEmpty()) {
+                    blocks.add(Map.of("type", "blockquote", "content", quoted));
+                }
+            } else {
+                blocks.add(Map.of("type", "paragraph", "content", inline(line)));
+                i++;
             }
         }
-        if (paragraphs.isEmpty()) {
-            paragraphs.add(Map.of("type", "paragraph",
+        if (blocks.isEmpty()) {
+            blocks.add(Map.of("type", "paragraph",
                     "content", List.of(Map.of("type", "text", "text", "—"))));
         }
-        return Map.of("type", "doc", "version", 1, "content", paragraphs);
+        return Map.of("type", "doc", "version", 1, "content", blocks);
+    }
+
+    private List<Map<String, Object>> inline(String text) {
+        List<Map<String, Object>> nodes = new ArrayList<>();
+        Matcher bold = BOLD.matcher(text);
+        int last = 0;
+        while (bold.find()) {
+            addText(nodes, text.substring(last, bold.start()), false);
+            addText(nodes, bold.group(1), true);
+            last = bold.end();
+        }
+        addText(nodes, text.substring(last), false);
+        if (nodes.isEmpty()) {
+            nodes.add(Map.of("type", "text", "text", " "));
+        }
+        return nodes;
+    }
+
+    private void addText(List<Map<String, Object>> nodes, String value, boolean bold) {
+        if (value == null || value.isEmpty()) {
+            return;
+        }
+        nodes.add(bold
+                ? Map.of("type", "text", "text", value, "marks", List.of(Map.of("type", "strong")))
+                : Map.of("type", "text", "text", value));
+    }
+
+    private boolean isBullet(String line) {
+        return line.startsWith("- ") || line.startsWith("* ");
+    }
+
+    private String stripBullet(String line) {
+        return line.substring(2).strip();
     }
 
     private String flatten(JsonNode node) {
