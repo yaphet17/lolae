@@ -115,8 +115,6 @@ public class JiraTicketTracker implements TicketTracker {
         return jql.toString();
     }
 
-    // Renders a small Markdown subset (## headings, **bold**, "- " bullets, "> " quotes) to ADF
-    // so the tickets Lolae composes read as structured issues rather than a wall of text.
     private Map<String, Object> adf(String text) {
         List<Map<String, Object>> blocks = new ArrayList<>();
         String[] lines = (text == null ? "" : text).split("\n", -1);
