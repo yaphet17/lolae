@@ -70,6 +70,10 @@ public class Run {
     private List<String> contactEmails = new ArrayList<>();
 
     @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "provided_contacts")
+    private List<ProvidedContact> providedContacts = new ArrayList<>();
+
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "call_analysis")
     private JsonMap callAnalysis;
 
@@ -189,6 +193,15 @@ public class Run {
 
     public Run setContactEmails(List<String> contactEmails) {
         this.contactEmails = contactEmails;
+        return this;
+    }
+
+    public List<ProvidedContact> getProvidedContacts() {
+        return providedContacts == null ? List.of() : providedContacts;
+    }
+
+    public Run setProvidedContacts(List<ProvidedContact> providedContacts) {
+        this.providedContacts = providedContacts;
         return this;
     }
 
