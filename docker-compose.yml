@@ -1,16 +1,24 @@
+# Local stack for Lolae.
+#
+#   docker compose up -d                 # dependencies only (Postgres + Pub/Sub emulator)
+#   docker compose --profile app up -d   # full stack (also builds & runs the api and ui)
+#
+# Configuration comes from `.env` (copy `.env.example`). Raw transcripts always live in real
+# GCS (D10), so the `api` service mounts your Application Default Credentials — run
+# `gcloud auth application-default login` first. See README → "Run locally".
 services:
   postgres:
     image: pgvector/pgvector:pg16
     environment:
-      POSTGRES_DB: lolae
-      POSTGRES_USER: lolae
-      POSTGRES_PASSWORD: lolae
+      POSTGRES_DB: ${POSTGRES_DB:-lolae}
+      POSTGRES_USER: ${POSTGRES_USER:-lolae}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lolae}
     ports:
       - "5433:5432"
     volumes:
       - lolae-pg:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U lolae -d lolae"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lolae} -d ${POSTGRES_DB:-lolae}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -19,9 +27,41 @@ services:
     image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
     command: >
       gcloud beta emulators pubsub start
-      --host-port=0.0.0.0:8085 --project=lolae-506710
+      --host-port=0.0.0.0:8085 --project=${GCP_PROJECT_ID:-lolae-506710}
     ports:
       - "8089:8085"
+
+  api:
+    profiles: ["app"]
+    build:
+      context: ./api
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "8080:8080"
+    volumes:
+      # Application Default Credentials for real GCS (and Vertex, if LOLAE_AI_PROVIDER=vertex).
+      - ${GOOGLE_ADC_DIR:-${HOME}/.config/gcloud}:/home/spring/.config/gcloud:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      pubsub:
+        condition: service_started
+
+  ui:
+    profiles: ["app"]
+    build:
+      context: ./ui
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PORT: "8080"
+    ports:
+      - "3000:8080"
+    depends_on:
+      - api
 
 volumes:
   lolae-pg:

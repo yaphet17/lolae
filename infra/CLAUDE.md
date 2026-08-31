@@ -1,6 +1,6 @@
 # Project
 
-Terraform infrastructure for Lolae (hackathon MVP). Provisions the GCP footprint for the `api`
+Terraform infrastructure for Lolae. Provisions the GCP footprint for the `api`
 service — Cloud Run, Cloud SQL (Postgres + pgvector), Pub/Sub, GCS, Secret Manager, Identity
 Platform, Cloud Scheduler — plus the CI/CD identities. Scope and decisions live in
 `../docs/IMPLEMENTATION_PLAN.md` (source of truth); GCP project is **Lolae / `lolae-506710`**.

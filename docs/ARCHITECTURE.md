@@ -1,140 +1,206 @@
-# Architecture (as built)
+# Architecture
 
-The system as implemented through Phase 7. This reflects the decisions that diverged from the SRS's
-idealized §9.1 diagram: **Cloud SQL Postgres + pgvector instead of Firestore** (D1), a **single Cloud
-Run service** rather than a separate worker (D2), and **per-user Google OAuth** for Meet rather than a
-service-account model (the multi-tenant SaaS pivot).
+Lolae takes a finished sales-call transcript and produces completed work: an updated prospect profile,
+groomed Jira tickets, a Slack briefing, and proposed CRM changes. This document explains how the pieces
+fit together.
 
-## System
+## System overview
 
 ```mermaid
 flowchart LR
-    subgraph Sources
-        MEET[Google Meet<br/>Workspace Events → transcript]
-        UI[Web UI — Nuxt 4 SPA<br/>upload / paste / review]
-        WH[Webhook<br/>POST /v1/transcripts]
-        SCHED[Cloud Scheduler<br/>prep tick]
+    classDef source fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e;
+    classDef compute fill:#dcfce7,stroke:#16a34a,color:#14532d;
+    classDef data fill:#fef3c7,stroke:#d97706,color:#78350f;
+    classDef ai fill:#ede9fe,stroke:#7c3aed,color:#4c1d95;
+    classDef ext fill:#f8fafc,stroke:#64748b,color:#334155;
+
+    subgraph SRC["① Sources"]
+        direction TB
+        MEET[Google Meet]
+        UI[Web app]
+        WH[Webhook]
+        SCHED[Scheduler<br/>daily prep]
     end
 
-    subgraph GCP["Google Cloud — project lolae-506710"]
-        API["Cloud Run: lolae-api<br/>Spring Boot 4 · ingest + orchestrator + read API<br/>(background Pub/Sub subscriber, cpu_idle=false)"]
-        PS[("Pub/Sub<br/>transcripts.received · prep.tick · meet.events")]
-        subgraph Fleet["ADK agent fleet — Orchestrator A0 (deterministic)"]
-            A1[A1 Analyst]
-            A2[A2 Researcher]
-            A3[A3 Memory]
-            A4[A4 Backlog]
-            A5[A5 Briefing]
-            A6[A6 Prep]
-        end
-        DB[("Cloud SQL Postgres<br/>+ pgvector<br/>prospects · runs · signals · ticket_embeddings")]
-        GCS[("Cloud Storage<br/>raw transcripts")]
-        VAI[Vertex AI<br/>Gemini 2.5 Flash<br/>+ Google Search grounding]
-        SM[Secret Manager]
-        LOG[Cloud Logging<br/>structured per-run traces]
+    subgraph BACK["② Backend · Cloud Run"]
+        direction TB
+        UISVC[lolae-ui<br/>web app]
+        API[lolae-api<br/>ingest · API · workers]
     end
 
-    subgraph External["Per-customer connected tools"]
-        JIRA[Jira Cloud]
+    subgraph STORE["③ Store & queue"]
+        direction TB
+        GCS[(Cloud Storage<br/>transcripts)]
+        PS[(Pub/Sub<br/>message queue)]
+        DB[(Cloud SQL<br/>Postgres + pgvector)]
+    end
+
+    subgraph FLEET["④ Agent pipeline"]
+        direction TB
+        A1[Analyst] --> A2[Researcher] --> A3[Memory] --> A4[Backlog] --> A5[Briefing] --> CRMS[CRM sync]
+        A6[Prep · scheduled]
+    end
+
+    subgraph OUT["⑤ Connected tools"]
+        direction TB
+        JIRA[Jira]
         SLACK[Slack]
+        HUB[HubSpot]
     end
 
-    MEET -- Meet events --> PS
-    UI --> API
+    subgraph PLAT["Platform services"]
+        direction TB
+        VAI[Vertex AI<br/>Gemini 3.5 Flash]
+        GIP[Identity Platform]
+        SM[Secret Manager]
+    end
+
+    UI --> UISVC --> API
     WH --> API
+    MEET -- events --> PS
     SCHED --> PS
+    API -- OAuth --> MEET
     API --> GCS
     API --> PS
-    API -- per-user OAuth token --> MEET
     PS --> API
-    API --> Fleet
-    A1 & A2 & A4 -.-> VAI
-    A2 -. Search grounding .-> VAI
-    A3 --> DB
-    A4 --> DB
+    API --> A1
+    A1 & A2 & A4 & CRMS -.->|model| VAI
+    A3 & A4 & CRMS --> DB
     A4 --> JIRA
     A5 --> SLACK
-    A6 --> SLACK
-    A6 --> DB
-    API --> LOG
-    API --> SM
+    CRMS --> HUB
+    A6 --> SLACK & DB
+    API --> GIP & SM
+
+    class MEET,UI,WH,SCHED source;
+    class UISVC,API compute;
+    class A1,A2,A3,A4,A5,A6,CRMS compute;
+    class GCS,PS,DB data;
+    class VAI,GIP,SM ai;
+    class JIRA,SLACK,HUB ext;
 ```
 
-Note: A3 Memory and A5 Briefing are **deterministic** (no model call) by design — more testable, and the
-briefing is a composition of facts, not a generated summary. Only A1/A2/A4 call the model (A4 only for a
-conservative same/different dedup judgment).
+**Reading the diagram:** the numbered groups trace one transcript left to right — it enters from a
+**source** ①, hits the **backend** ②, is saved and queued in **storage** ③, flows through the **agent
+pipeline** ④, and lands in the team's **connected tools** ⑤. Colors group by role: blue = where work
+enters, green = compute (the two Cloud Run services and the agents), amber = data stores, purple =
+Google Cloud platform services, grey = external SaaS. Solid arrows are data flow; dashed arrows are
+model calls. The backend (`lolae-api`) and the web app (`lolae-ui`) are two separate Cloud Run services;
+the backend both serves the API and runs the background workers.
 
-## The pipeline (A0 orchestration)
+## How a transcript is processed
 
-A finished transcript drives one asynchronous run. The orchestrator is plain sequential Java — the SRS
-fixes the step order, so there is no reason to spend an LLM call deciding it. Each step is isolated in
-its own try/catch: **one failing agent is recorded `SKIPPED` and the run continues** (skip-and-log,
-NFR-3), and every side effect consults the action ledger first so Pub/Sub redelivery never double-acts
-(NFR-2).
+Ingestion and processing are decoupled. When a transcript arrives, the API stores it and returns
+immediately; a message on Pub/Sub triggers the processing pipeline in the background.
+
+1. A transcript arrives from Google Meet, a web upload, or the webhook.
+2. The API saves the raw transcript to Cloud Storage and records a run in the database.
+3. It publishes a message to Pub/Sub and responds right away (HTTP 202 with a run id).
+4. A background subscriber picks up the message and runs the agent pipeline.
 
 ```mermaid
 sequenceDiagram
-    participant Sub as RunSubscriber
-    participant Orc as Orchestrator (A0)
-    participant A1 as A1 Analyst
-    participant A3 as A3 Memory
-    participant A2 as A2 Researcher
-    participant A4 as A4 Backlog
-    participant A5 as A5 Briefing
-    participant L as Action ledger
+    participant Sub as Subscriber
+    participant Orc as Orchestrator
+    participant A1 as Analyst
+    participant A2 as Researcher
+    participant A3 as Memory
+    participant A4 as Backlog
+    participant A5 as Briefing
+    participant CS as CRM sync
 
-    Sub->>Orc: execute(run)  [MDC run= bound]
-    Orc->>A1: transcript → CallAnalysis
-    A1-->>L: AGENT_STEP SUCCEEDED
-    Orc->>A3: merge into prospect profile (deltas)
-    A3-->>L: PROFILE_WRITE SUCCEEDED
-    Orc->>A2: grounded research (skips if unidentified)
-    A2-->>L: AGENT_STEP SUCCEEDED
-    Orc->>A4: dedup-aware Jira grooming
-    A4-->>L: JIRA_CREATE / JIRA_UPDATE (checks ledger first)
-    Orc->>A5: compose + post one briefing
-    A5-->>L: SLACK_POST SUCCEEDED (once per run)
-    Note over Orc,A5: any step throwing → SKIPPED + logged;<br/>briefing reports "what could not be done"
+    Sub->>Orc: process run
+    Orc->>A1: transcript to structured analysis
+    Orc->>A2: grounded company research
+    Orc->>A3: update profile and compute changes
+    Orc->>A4: create or update Jira tickets
+    Orc->>A5: post one Slack briefing
+    Orc->>CS: resolve CRM record, propose changes
+    Note over Orc,CS: if any step fails it is skipped and logged,<br/>and the run still completes
 ```
 
-## Ports and adapters (SRS DC-2/DC-3)
+Two properties hold throughout:
 
-Business logic and agents depend only on domain-owned interfaces; vendor SDK types never leave
-`integration/*`. Adapters are selected per environment with `@ConditionalOnProperty`.
+- **Resilience.** Each step runs in isolation. If one agent fails (for example, Jira is unreachable),
+  that step is skipped and recorded, the run continues, and the Slack briefing notes what could not be
+  done.
+- **No duplicates.** Every side effect is recorded in a per-run ledger that is checked before the action
+  runs, so a redelivered message never files a second ticket or posts a second briefing.
 
-| Port (owner) | Live adapter | Default | Notes |
-|---|---|---|---|
-| `LanguageModel` (`ai`) | `VertexGeminiLanguageModel` (ADK + Gen AI SDK) | `canned` | fixture queue in tests — no network |
-| `TicketTracker` (`backlog`) | `JiraTicketTracker` (REST v3, no SDK) | `log` | `DRY_RUN` binds the log adapter |
-| `TeamMessenger` (`messaging`) | `SlackTeamMessenger` (Block Kit, no SDK) | `log` | neutral `TeamMessage` rendered inside the adapter |
-| `MeetingSource` (`ingestion`) | `GoogleMeetMeetingSource` (per-user OAuth) | `noop` | routes event → connection → tenant |
+The **CRM step never writes to HubSpot during the pipeline.** It resolves the matching CRM record and
+saves a proposed set of changes. A user reviews and approves those changes in the web app, and only then
+are the approved changes written.
 
-`DRY_RUN` is not a flag checked in business logic — the log adapters report `simulated()` and the
-orchestrator records that on the ledger entry.
+The **Prep agent** runs on a schedule rather than per call. Cloud Scheduler publishes a daily message
+that triggers prep briefs for prospects with open items, plus cross-prospect signals when the same
+feature is requested by several prospects.
 
-## Observability (NFR-4)
+## What each agent does
 
-`RunTrace` binds the run (and tenant) id to the logging MDC for the whole pipeline execution and the
-agent name per step, so **every** log line — orchestrator, agents, and the vendor adapters underneath —
-carries `run=`. In production `GoogleCloudLoggingFormatter` emits each event as one JSON line in Cloud
-Logging's native shape (`severity` + `message` + MDC fields), so the full agent reasoning chain for one
-run pulls up with a single filter:
+| Agent | Uses the model? | Responsibility |
+|---|---|---|
+| Orchestrator | no | Runs the agents in order, passes state between them, and isolates failures. |
+| Analyst | yes | Extracts structured data from the transcript; every item carries a verbatim quote. |
+| Researcher | yes | Google-Search-grounded company research; only sourced facts are kept. |
+| Memory | no | Merges the call into the prospect profile and computes what changed since prior calls. |
+| Backlog | yes | Finds similar existing Jira tickets and comments on a match, or creates a new ticket. |
+| Briefing | no | Composes and posts one Slack briefing per call. |
+| CRM sync | yes | Resolves the CRM record and proposes summary, field, lifecycle, and task changes. |
+| Prep | no | Posts scheduled prep briefs and cross-prospect signals. |
 
-```
-jsonPayload.run="<run-id>"
-```
+The model calls go to Gemini 3.5 Flash on Vertex AI. Which model a given agent uses is configurable.
 
-Locally and in tests the human-readable console pattern is used instead (the formatter is activated only
-by the production `LOGGING_STRUCTURED_FORMAT_CONSOLE` env var).
+## Multi-tenancy
 
-## Data model highlights
+Lolae is a multi-tenant SaaS. Users sign in with Google Identity Platform. An **account** is the
+ownership and sharing boundary (a customer workspace); a **user** belongs to one or more accounts. Data
+such as prospects and runs is scoped to an account, so one customer never sees another's data.
 
-- `prospects` — profile, `domains` (JSONB, attendee-domain resolution), ledgers, `tenant_id`.
-- `runs` — status, source, `transcript_hash` (dedup, FR-1.6), `meet_conference_id` (unique), `tenant_id`,
-  `pending_context` (pending-mapping queue), `call_analysis` / `deltas` (JSONB).
-- `actions` — the per-run action ledger (agent, type, status, `simulated`) — idempotency + traceability.
-- `signals` — cross-prospect demand counts (FR-6.3).
-- `ticket_embeddings` — pgvector index for A4 dedup (native SQL, cosine distance).
-- `meet_connections` — per-user OAuth (encrypted refresh token + Workspace Events subscription).
+Each account connects its own external tools. Connections are stored in one place, with each tool's
+secrets encrypted before they are saved and never returned to the browser:
 
-See `infra/` for the Terraform footprint and `docs/IMPLEMENTATION_PLAN.md` for the decision log.
+| Tool | Scope | Notes |
+|---|---|---|
+| Jira | per user | API token; each rep files into their own project |
+| Slack | per account | Bot token and channel, shared by the team |
+| HubSpot | per account | Private App token |
+| Google Meet | per user | OAuth; each rep connects their own Google account |
+
+If an account has not connected a given tool, that step degrades gracefully instead of failing.
+
+## Integrations are swappable
+
+Business logic and the agents depend only on internal interfaces, one per capability:
+
+| Capability | Interface | Current implementation |
+|---|---|---|
+| Language model | `LanguageModel` | Gemini on Vertex AI |
+| Ticket tracker | `TicketTracker` | Jira Cloud (REST) |
+| Team messenger | `TeamMessenger` | Slack (Block Kit) |
+| CRM | `CrmProvider` | HubSpot (REST) |
+| Meeting source | `MeetingSource` | Google Meet |
+
+The vendor-specific code lives entirely behind these interfaces, so swapping (for example) Jira for
+another tracker means adding one adapter and changing configuration, not touching the agents. The same
+mechanism powers dry-run mode: it binds no-op adapters that record what would happen without making any
+external call.
+
+## Data and storage
+
+- **Cloud SQL (Postgres).** The system of record: accounts and users, connected tools, prospect profiles
+  and their objection and commitment ledgers, runs and their action ledgers, cross-prospect signals, and
+  pending CRM proposals. Document-shaped data (call analysis, computed changes, firmographics) is stored
+  in JSON columns.
+- **pgvector.** A vector index in the same database powers the semantic search that finds duplicate Jira
+  tickets and recurring cross-prospect feature requests.
+- **Cloud Storage.** Holds the raw transcript files; the database keeps a reference and a content hash.
+
+## Observability and security
+
+Every log line for a run is tagged with the run id, so the full reasoning chain of one call can be
+retrieved with a single filter in Cloud Logging. Logs contain identifiers and outcomes only, never
+transcript content.
+
+Secrets live in Secret Manager and are injected at runtime; connected-tool credentials are encrypted in
+the database. The backend runs under a least-privilege service account. See
+[SECURITY.md](SECURITY.md) for the full posture.
