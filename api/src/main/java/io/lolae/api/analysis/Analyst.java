@@ -5,12 +5,6 @@ import io.lolae.api.ai.AiProperties;
 import io.lolae.api.ai.LanguageModel;
 import org.springframework.stereotype.Component;
 
-/**
- * A1 — the Analyst. Reads one transcript and returns a structured {@link CallAnalysis} (FR-2) via the
- * {@link LanguageModel} port; every extracted item must carry a verbatim quote (FR-2.2), which the
- * prompt demands and the typed schema shapes. Which model serves the Analyst is configuration
- * ({@code lolae.ai.agents.analyst.model}), so it can be swapped without touching this class.
- */
 @Component
 public class Analyst extends Agent<String, CallAnalysis> {
 

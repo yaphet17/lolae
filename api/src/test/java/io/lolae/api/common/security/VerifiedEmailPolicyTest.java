@@ -4,10 +4,6 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The email-verification gate: a native email+password account must be verified, while a federated
- * provider (Google) is accepted regardless — the provider already vouches for the address.
- */
 class VerifiedEmailPolicyTest {
 
     @Test

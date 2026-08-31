@@ -2,7 +2,6 @@ package io.lolae.api.integration.jira;
 
 import jakarta.validation.constraints.NotBlank;
 
-/** Save-a-Jira-connection request (FR-5.1, US-1). The API token is write-only — never read back. */
 public class JiraConnectionRequest {
 
     @NotBlank

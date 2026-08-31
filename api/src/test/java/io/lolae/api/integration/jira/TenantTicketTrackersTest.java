@@ -13,11 +13,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
-/**
- * Multi-tenant Jira routing (user-scoped): a run with no owner (or an owner that has not connected Jira)
- * resolves to the simulated log adapter, and an owner with a connection resolves to a live Jira adapter that
- * is cached until the connection changes.
- */
 class TenantTicketTrackersTest {
 
     private static final UUID ACCOUNT = UUID.randomUUID();

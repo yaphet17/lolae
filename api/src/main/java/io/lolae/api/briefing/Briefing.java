@@ -3,17 +3,17 @@ package io.lolae.api.briefing;
 import io.lolae.api.ai.Agent;
 import io.lolae.api.analysis.CallAnalysis;
 import io.lolae.api.backlog.BacklogResult;
-import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessage.Block;
 import io.lolae.api.messaging.TeamMessage.Context;
 import io.lolae.api.messaging.TeamMessage.Divider;
 import io.lolae.api.messaging.TeamMessage.Header;
 import io.lolae.api.messaging.TeamMessage.Section;
-import io.lolae.api.messaging.TeamMessenger;
+import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessenger.MessageRef;
+import io.lolae.api.messaging.TeamMessenger;
 import io.lolae.api.messaging.TeamMessengers;
-import io.lolae.api.prospect.Deltas;
-import io.lolae.api.prospect.Prospect;
+import io.lolae.api.prospect.domain.Deltas;
+import io.lolae.api.prospect.domain.Prospect;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -23,13 +23,6 @@ import static io.lolae.api.messaging.Markdown.bullets;
 import static io.lolae.api.messaging.Markdown.link;
 import static io.lolae.api.messaging.Markdown.orDash;
 
-/**
- * A5 — the Briefing agent. Composes one skimmable per-run briefing (FR-5.2) as a vendor-neutral
- * {@link TeamMessage} — prospect header, what's new, deltas vs. prior calls, action items, the Jira
- * tickets A4 created/updated, recommended next steps, and a "what could not be done" note when a step
- * was skipped (NFR-3) — and posts it via the {@link TeamMessenger} port. Composition is deterministic
- * (no model call), so the briefing is fully testable offline; the Slack adapter renders it to Block Kit.
- */
 @Component
 public class Briefing extends Agent<BriefingInput, MessageRef> {
 
@@ -49,7 +42,6 @@ public class Briefing extends Agent<BriefingInput, MessageRef> {
     @Override
     protected MessageRef run(BriefingInput input) {
         TeamMessage message = compose(input);
-        // Multi-tenant: post to the account's connected Slack (or the log adapter when unconnected).
         return messengers.forAccount(input.accountId()).post(properties.channel(), message);
     }
 
@@ -74,6 +66,11 @@ public class Briefing extends Agent<BriefingInput, MessageRef> {
         String research = researchSection(input.researchHighlights());
         if (research != null) {
             blocks.add(new Section(research));
+        }
+
+        String crm = crmSection(input.crm());
+        if (crm != null) {
+            blocks.add(new Section(crm));
         }
 
         String actionItems = actionItemsSection(analysis);
@@ -129,6 +126,21 @@ public class Briefing extends Agent<BriefingInput, MessageRef> {
 
     private String researchSection(String highlights) {
         return highlights == null || highlights.isBlank() ? null : "*Research*\n" + highlights;
+    }
+
+    private String crmSection(io.lolae.api.crm.CrmContext crm) {
+        if (crm == null || crm.isEmpty()) {
+            return null;
+        }
+        List<String> parts = new ArrayList<>();
+        if (crm.contactName() != null && !crm.contactName().isBlank()) {
+            parts.add(crm.jobTitle() == null || crm.jobTitle().isBlank()
+                    ? crm.contactName() : crm.contactName() + " — " + crm.jobTitle());
+        }
+        if (crm.companyName() != null && !crm.companyName().isBlank()) {
+            parts.add(crm.companyName());
+        }
+        return parts.isEmpty() ? null : "*CRM*\n" + String.join(" · ", parts);
     }
 
     private String actionItemsSection(CallAnalysis analysis) {

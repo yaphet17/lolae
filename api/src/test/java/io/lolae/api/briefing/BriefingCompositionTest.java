@@ -3,27 +3,21 @@ package io.lolae.api.briefing;
 import io.lolae.api.analysis.CallAnalysis;
 import io.lolae.api.analysis.CallType;
 import io.lolae.api.analysis.DealHealth;
-import io.lolae.api.backlog.BacklogResult;
 import io.lolae.api.backlog.BacklogResult.Action;
 import io.lolae.api.backlog.BacklogResult.TicketOutcome;
-import io.lolae.api.messaging.TeamMessage;
+import io.lolae.api.backlog.BacklogResult;
 import io.lolae.api.messaging.TeamMessage.Header;
 import io.lolae.api.messaging.TeamMessage.Section;
+import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessenger;
-import io.lolae.api.prospect.Deltas;
-import io.lolae.api.prospect.Prospect;
+import io.lolae.api.prospect.domain.Deltas;
+import io.lolae.api.prospect.domain.Prospect;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * A5 composition (FR-5.2): the briefing is a deterministic vendor-neutral {@link TeamMessage}, so it is
- * unit-testable with no Spring context or network. Proves the header, deltas, action items, Jira links,
- * and — when a step was skipped — the "what could not be done" section (NFR-3), plus the graceful
- * unanalyzable-run briefing.
- */
 class BriefingCompositionTest {
 
     private final CapturingMessenger messenger = new CapturingMessenger();
@@ -44,7 +38,7 @@ class BriefingCompositionTest {
                 new TicketOutcome("SSO", Action.CREATED, "ACME-1", "https://acme.atlassian.net/browse/ACME-1")));
 
         briefing.invoke(new BriefingInput(null, prospect, analysis, deltas, backlog,
-                "Acme is a Series B fintech; recently raised $40M.", List.of("Prep")));
+                "Acme is a Series B fintech; recently raised $40M.", List.of("Prep"), null));
 
         assertThat(messenger.channel).isEqualTo("#test");
         assertThat(header(messenger.captured)).isEqualTo("Acme");
@@ -63,7 +57,7 @@ class BriefingCompositionTest {
     @Test
     void unanalyzableRunStillPostsAGap() {
         briefing.invoke(new BriefingInput(null, null, null, null, null, null,
-                List.of("Analyst", "Memory", "Backlog")));
+                List.of("Analyst", "Memory", "Backlog"), null));
 
         assertThat(header(messenger.captured)).isEqualTo("Unattributed call");
         assertThat(sections(messenger.captured)).contains("What could not be done");

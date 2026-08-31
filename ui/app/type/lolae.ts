@@ -4,8 +4,8 @@
 export type RunStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'PENDING_MAPPING'
 export type RunSource = 'WEBHOOK' | 'UPLOAD' | 'MEET'
 export type ActionStatus = 'SUCCEEDED' | 'SKIPPED' | 'FAILED'
-export type PipelineAgent = 'ORCHESTRATOR' | 'ANALYST' | 'RESEARCHER' | 'MEMORY' | 'BACKLOG' | 'BRIEFING' | 'PREP'
-export type ActionType = 'AGENT_STEP' | 'JIRA_CREATE' | 'JIRA_UPDATE' | 'SLACK_POST' | 'PROFILE_WRITE'
+export type PipelineAgent = 'ORCHESTRATOR' | 'ANALYST' | 'RESEARCHER' | 'MEMORY' | 'BACKLOG' | 'BRIEFING' | 'PREP' | 'CRM'
+export type ActionType = 'AGENT_STEP' | 'JIRA_CREATE' | 'JIRA_UPDATE' | 'SLACK_POST' | 'PROFILE_WRITE' | 'CRM_SYNC'
 export type ObjectionStatus = 'OPEN' | 'RESOLVED'
 export type CommitmentStatus = 'OPEN' | 'KEPT' | 'BROKEN'
 
@@ -157,4 +157,42 @@ export interface SlackStatus {
 export interface SlackConnectionRequest {
   botToken: string
   defaultChannel: string
+}
+
+export interface HubSpotStatus {
+  connected: boolean
+  summaryProperty: string
+}
+
+export interface HubSpotConnectionRequest {
+  accessToken: string
+}
+
+export type CrmChangeKind = 'SUMMARY_ADD' | 'SUMMARY_UPDATE' | 'FIELD_FILL'
+export type CrmObjectType = 'CONTACT' | 'COMPANY'
+export type MatchedBy = 'EMAIL' | 'COMPANY_DOMAIN' | 'COMPANY_NAME'
+
+export interface CrmChangeView {
+  key: string
+  label: string
+  kind: CrmChangeKind
+  currentValue: string | null
+  proposedValue: string | null
+}
+
+export interface CrmProposal {
+  id: string
+  runId: string
+  prospectId: string | null
+  objectType: CrmObjectType
+  resolvedObjectLabel: string | null
+  contactEmail: string | null
+  matchedBy: MatchedBy
+  status: 'PROPOSED' | 'APPLIED' | 'REJECTED'
+  changes: CrmChangeView[]
+  createdAt: string
+}
+
+export interface ApplyProposalRequest {
+  keys: string[]
 }

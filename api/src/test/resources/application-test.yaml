@@ -1,12 +1,8 @@
-# Test profile: Testcontainers Postgres (pgvector) supplies the datasource via @ServiceConnection.
-# The GCS and Pub/Sub boundaries are mocked by TestcontainersConfiguration so tests never reach a
-# real Google Cloud project. The Pub/Sub autoconfiguration is excluded because it eagerly builds
-# admin clients (TopicAdminClient) that demand ADC; the mocked PubSubTemplate is all the code needs,
-# and PubSubProvisioner tolerates a missing PubSubAdmin. PgVectorStore is excluded for the same
-# reason as in the main config (no EmbeddingModel until Phase 2). This list replaces the base one, so
-# both exclusions are repeated here.
 spring:
   autoconfigure:
+    # The Pub/Sub autoconfiguration eagerly builds admin clients that demand ADC; the mocked
+    # PubSubTemplate is all the code needs. This list REPLACES the base one, so the pgvector
+    # exclusion must be repeated here.
     exclude:
       - org.springframework.ai.vectorstore.pgvector.autoconfigure.PgVectorStoreAutoConfiguration
       - com.google.cloud.spring.autoconfigure.pubsub.GcpPubSubAutoConfiguration
@@ -22,7 +18,6 @@ lolae:
     webhook-token: test-token
     bucket: test-bucket
   security:
-    # 32-byte AES key (base64) so the generic connection store can encrypt secrets in tests.
     token-encryption-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
   meet:
     token-encryption-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=

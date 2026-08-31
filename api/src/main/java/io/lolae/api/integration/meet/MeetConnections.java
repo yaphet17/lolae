@@ -12,14 +12,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * The Meet connection lifecycle mapped onto the generic connection store. Meet is
- * {@link ConnectionType#MEET} — user-scoped: each member connects their own Google account. The OAuth
- * refresh token is a secret (encrypted by {@link ConnectionService}); the Google email and Workspace-Events
- * target are non-secret {@code config}; the subscription name is the connection's {@code externalRef} (so
- * inbound events route back to it) and its expiry drives renewal. This facade keeps all Meet-specific field
- * mapping in one place so the store stays connector agnostic.
- */
 @Service
 public class MeetConnections {
 
@@ -29,7 +21,6 @@ public class MeetConnections {
         this.connections = connections;
     }
 
-    /** Stores the connection after a successful OAuth + subscription create (ACTIVE). */
     public Connection saveActive(UUID accountId, UUID userId, String refreshToken, String googleEmail,
                                  String targetResource, String subscriptionName, Instant expireAt) {
         Connection connection = upsert(accountId, userId, refreshToken, googleEmail, targetResource);
@@ -39,7 +30,6 @@ public class MeetConnections {
         return connections.save(connection);
     }
 
-    /** Stores the connection when the subscription could not be created (tokens kept, DEGRADED). */
     public Connection saveDegraded(UUID accountId, UUID userId, String refreshToken, String googleEmail) {
         Connection connection = upsert(accountId, userId, refreshToken, googleEmail, null);
         connection.setStatus(ConnectionStatus.DEGRADED.name());
@@ -57,17 +47,14 @@ public class MeetConnections {
         return connections.findUserConnection(accountId, userId, ConnectionType.MEET);
     }
 
-    /** The connection that owns an inbound event's subscription (event → owner routing). */
     public Optional<Connection> findBySubscription(String subscriptionName) {
         return connections.findByExternalRef(ConnectionType.MEET, subscriptionName);
     }
 
-    /** Active Meet connections whose subscription expires at or before {@code threshold}. */
     public List<Connection> dueForRenewal(Instant threshold) {
         return connections.findDueForRenewal(ConnectionType.MEET, ConnectionStatus.ACTIVE.name(), threshold);
     }
 
-    /** Persists an in-place change (renewed expiry, degraded status). */
     public Connection save(Connection connection) {
         return connections.save(connection);
     }

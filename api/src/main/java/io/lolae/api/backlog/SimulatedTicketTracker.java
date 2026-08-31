@@ -2,12 +2,7 @@ package io.lolae.api.backlog;
 
 import java.util.List;
 
-/**
- * Wraps another {@link TicketTracker} but always reports {@link #simulated()} as true. The tenant
- * resolver uses it as the fallback for a run whose owner has not connected Jira: nothing real is filed,
- * so the ledger must record the action as simulated (never as a real Jira write) even in a non-dry-run
- * deployment.
- */
+/** Delegates but always reports {@code simulated()}, so an unconnected owner's ledger stays truthful. */
 public final class SimulatedTicketTracker implements TicketTracker {
 
     private final TicketTracker delegate;

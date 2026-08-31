@@ -14,11 +14,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
 
-/**
- * Google OAuth token-endpoint adapter (DC-2). Exchanges authorization codes and refreshes access tokens
- * over {@link RestClient}. Active only when {@code lolae.meet.provider=meet}; fails fast if the client
- * credentials are missing so a misconfigured live provider never silently no-ops.
- */
 @Component
 @ConditionalOnProperty(prefix = "lolae.meet", name = "provider", havingValue = "meet")
 public class GoogleOAuthClientImpl implements GoogleOAuthClient {
@@ -88,7 +83,7 @@ public class GoogleOAuthClientImpl implements GoogleOAuthClient {
         return expiresIn > 0 ? Instant.now().plusSeconds(expiresIn) : null;
     }
 
-    /** The OpenID id_token claims (no signature check needed — it came directly from Google's token endpoint). */
+    // No signature check needed — the id_token came directly from Google's token endpoint over TLS.
     private JsonNode idTokenClaims(String idToken) {
         if (idToken == null || idToken.split("\\.").length < 2) {
             return objectMapper.createObjectNode();

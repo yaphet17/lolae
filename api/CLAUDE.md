@@ -24,10 +24,14 @@ and decisions — keep it updated).
 
 - Entry point is `ApiApplication`. Base package is `io.lolae.api`, organized **package by
   feature** (`ingestion`, `run`, `analysis`, `research`, `prospect`, `backlog`,
-  `briefing`, `prep`, `messaging`, `ai`, `integration/*`, `common`) — never by layer.
-  Each feature package owns its controllers, services, entities, and repositories.
-  Cross-feature access goes through the owning feature's service (or a domain event),
-  never another feature's repository.
+  `briefing`, `prep`, `messaging`, `ai`, `mapping`, `identity`, `integration/*`, `common`).
+  A feature that spans HTTP and persistence is then split **by layer** into sub-packages:
+  `web` (controllers + request/response DTOs), `service`, and `domain` (entities,
+  repositories, ports, enums, value objects); its `@ConfigurationProperties` record stays at
+  the feature root. Single-concern features (`ai`, `analysis`, `research`, `briefing`,
+  `backlog`, `messaging`, `common`, `integration/*`) stay flat — don't add empty layer
+  sub-packages. Cross-feature access goes through the owning feature's service (or a domain
+  event), never another feature's repository.
 - The pipeline is asynchronous: ingestion endpoints store the raw transcript in GCS,
   publish to the `transcripts.received` Pub/Sub topic, and return `202` with a `run_id`.
   The subscriber in `run/` executes the orchestrator (A0): a deterministic sequential
@@ -77,6 +81,17 @@ and decisions — keep it updated).
     OAuth connect/callback/disconnect, create subscription, clock-driven renewal FR-1.2) sits behind the
     `GoogleOAuthClient` + `WorkspaceEventsClient` ports (google adapters gated on `provider=meet`; safe
     unconfigured defaults otherwise).
+  - `CrmProvider` (`crm`) → `HubSpotCrmProvider` (`integration/hubspot`, REST v3/v4 via `RestClient`, **no**
+    SDK, Private App bearer token); resolver port `CrmProviders.forAccount(accountId)` (CRM is **account-scoped**
+    like Slack). Default `LogCrmProviders` returns **empty** (no `log` write adapter — an unconnected account's
+    CRM step is simply dormant); `TenantCrmProviders` (`provider=hubspot`) builds+caches the account's adapter.
+    **Confirm-before-update:** the pipeline's `CRM_SYNC` step never writes to the CRM — it resolves the CRM
+    object (by Meet attendee email on `runs.contact_emails`, else company by domain/name so uploads are covered)
+    and persists a `crm/domain/CrmProposal` (add/LLM-merge the "Lolae Summary" via `CrmSummaryAgent`, plus
+    empty-field fills). The write happens only when a user approves it through `/v1/crm/proposals/{id}/apply`
+    (one proposal per run — unique `run_id` — so redelivery never double-writes). Connecting HubSpot
+    provisions the "Lolae Summary" property (contacts + companies) and validates the token. When a CRM is
+    connected the orchestrator threads a vendor-neutral `CrmContext` into the Backlog + Briefing agents.
   Adapters are selected saba-style with `@ConditionalOnProperty(prefix = "lolae.<port>",
   name = "provider", havingValue = "...", matchIfMissing = true on the log/noop one)`. Vendor
   adapters fail fast in their constructor when a required secret is blank (so a misconfigured live

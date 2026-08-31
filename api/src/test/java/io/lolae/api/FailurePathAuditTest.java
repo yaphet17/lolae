@@ -7,22 +7,22 @@ import io.lolae.api.analysis.CallAnalysis;
 import io.lolae.api.analysis.CallType;
 import io.lolae.api.analysis.DealHealth;
 import io.lolae.api.backlog.TicketIndexStore;
-import io.lolae.api.backlog.TicketTracker;
 import io.lolae.api.backlog.TicketTracker.TicketRef;
+import io.lolae.api.backlog.TicketTracker;
 import io.lolae.api.backlog.TicketTrackers;
-import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessage.Section;
-import io.lolae.api.messaging.TeamMessenger;
+import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessenger.MessageRef;
+import io.lolae.api.messaging.TeamMessenger;
 import io.lolae.api.messaging.TeamMessengers;
-import io.lolae.api.run.Action;
-import io.lolae.api.run.ActionRepository;
-import io.lolae.api.run.ActionStatus;
-import io.lolae.api.run.ActionType;
-import io.lolae.api.run.PipelineAgent;
-import io.lolae.api.run.RunService;
-import io.lolae.api.run.RunSource;
-import io.lolae.api.run.RunStatus;
+import io.lolae.api.run.domain.Action;
+import io.lolae.api.run.domain.ActionRepository;
+import io.lolae.api.run.domain.ActionStatus;
+import io.lolae.api.run.domain.ActionType;
+import io.lolae.api.run.domain.PipelineAgent;
+import io.lolae.api.run.domain.RunSource;
+import io.lolae.api.run.domain.RunStatus;
+import io.lolae.api.run.service.RunService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -40,13 +40,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 
-/**
- * NFR-3 failure-path audit: a forced Jira / Slack / Vertex(model) outage skips only the affected agent
- * step (recorded SKIPPED on the ledger — skip-and-log), the run still reaches COMPLETED, and the Slack
- * briefing reports the gap ("what could not be done"). This drives the failures through the real
- * {@link io.lolae.api.run.Orchestrator}, complementing {@code BriefingCompositionTest} (which unit-tests
- * the gap wording) and {@code IdempotencyRedeliveryTest} (NFR-2).
- */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @SpringBootTest

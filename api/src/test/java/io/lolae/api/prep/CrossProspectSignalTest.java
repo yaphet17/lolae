@@ -12,9 +12,12 @@ import io.lolae.api.backlog.TicketIndexStore;
 import io.lolae.api.messaging.TeamMessage;
 import io.lolae.api.messaging.TeamMessenger;
 import io.lolae.api.messaging.TeamMessengers;
-import io.lolae.api.prep.PrepService.PrepSummary;
-import io.lolae.api.run.RunSource;
-import io.lolae.api.run.RunService;
+import io.lolae.api.prep.domain.Signal;
+import io.lolae.api.prep.domain.SignalRepository;
+import io.lolae.api.prep.service.PrepService.PrepSummary;
+import io.lolae.api.prep.service.PrepService;
+import io.lolae.api.run.domain.RunSource;
+import io.lolae.api.run.service.RunService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -34,12 +37,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 
-/**
- * Phase 4 acceptance (FR-6.3, US-6): the same feature asked for across ≥N prospects (default 3) becomes
- * a cross-prospect signal — the A4 embedding dedup converges the recurring ask onto one ticket, the
- * signal counts the distinct prospects, and a prep tick posts it once, linking the prospects and the
- * Jira ticket. Runs on the log tracker + canned model — no Jira/Slack/Vertex network.
- */
 @Import({TestcontainersConfiguration.class, CrossProspectSignalTest.CapturingMessengerConfig.class})
 @ActiveProfiles("test")
 @SpringBootTest

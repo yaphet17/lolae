@@ -1,6 +1,3 @@
-# Local dependencies for the `local` profile (D7): Postgres + pgvector and the Pub/Sub emulator.
-# Real GCS is used even locally (D10), so there is no storage container here — the app talks to the
-# real bucket using your application default credentials.
 services:
   postgres:
     image: pgvector/pgvector:pg16

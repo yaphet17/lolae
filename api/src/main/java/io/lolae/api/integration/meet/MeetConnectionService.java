@@ -2,8 +2,8 @@ package io.lolae.api.integration.meet;
 
 import io.lolae.api.common.exception.LolaeException;
 import io.lolae.api.common.exception.ResourceNotFoundException;
-import io.lolae.api.identity.CurrentPrincipal;
-import io.lolae.api.identity.IdentityService;
+import io.lolae.api.identity.domain.CurrentPrincipal;
+import io.lolae.api.identity.service.IdentityService;
 import io.lolae.api.integration.connection.Connection;
 import io.lolae.api.integration.meet.GoogleOAuthClient.OAuthTokens;
 import io.lolae.api.integration.meet.WorkspaceEventsClient.Subscription;
@@ -21,14 +21,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-/**
- * The per-user Google Meet connection lifecycle (US-1, US-2) over the generic connection store. Builds the
- * OAuth consent URL, handles the callback (exchange code → store the encrypted refresh token → create the
- * Workspace Events subscription), renews subscriptions before expiry (FR-1.2), and disconnects. Meet is
- * connected per member: the OAuth {@code state} carries the caller's Identity Platform uid, which the
- * callback (no user session) resolves back to the internal account/user, so the connection is owned by that
- * member. All Google calls go through ports, so the whole lifecycle is testable without touching Google.
- */
 @Service
 public class MeetConnectionService {
 
@@ -57,7 +49,6 @@ public class MeetConnectionService {
         this.clock = clock;
     }
 
-    /** The Google consent URL to redirect the user to (offline access so we receive a refresh token). */
     public String authorizeUrl(String authProviderId) {
         return UriComponentsBuilder.fromUriString(properties.authorizeUri())
                 .queryParam("client_id", properties.oauthClientId())
@@ -73,10 +64,7 @@ public class MeetConnectionService {
                 .toUriString();
     }
 
-    /**
-     * OAuth 2.0 scopes are space-delimited. Split each configured entry on commas/whitespace and re-join
-     * with single spaces, so the scope list works whether it binds as multiple entries or one comma string.
-     */
+    // OAuth scopes are space-delimited; tolerate the list binding as multiple entries or one comma string.
     private String scopeParam() {
         return properties.scopes().stream()
                 .flatMap(scope -> Arrays.stream(scope.split("[,\\s]+")))
@@ -85,11 +73,6 @@ public class MeetConnectionService {
                 .collect(Collectors.joining(" "));
     }
 
-    /**
-     * Completes the OAuth callback: verify state, resolve the connecting member, exchange the code, store the
-     * encrypted refresh token, and create the Workspace Events subscription. A subscription failure leaves
-     * the connection {@code DEGRADED} (tokens kept) rather than losing the consent.
-     */
     @Transactional
     public Connection handleCallback(String code, String state) {
         String authProviderId = stateCodec.verify(state);
@@ -111,12 +94,9 @@ public class MeetConnectionService {
         }
     }
 
-    /**
-     * Creates the user's Workspace Events subscription, recovering from the one-per-user conflict: Google allows
-     * a single subscription per user, so a leftover from a prior connect (or a wiped-then-reconnected account)
-     * makes {@code create} fail with {@code SUBSCRIPTION_ALREADY_EXISTS}. Delete that orphan and recreate once,
-     * so the subscription is guaranteed to point at our current topic and TTL. A second conflict propagates.
-     */
+    // Google allows one subscription per user, so a leftover from a prior connect makes create fail
+    // with SUBSCRIPTION_ALREADY_EXISTS. Delete that orphan and recreate once so the subscription points
+    // at our current topic and TTL; a second conflict propagates.
     private Subscription createSubscription(String accessToken, String targetResource, Instant now) {
         try {
             return workspaceEvents.create(accessToken, targetResource,
@@ -151,13 +131,11 @@ public class MeetConnectionService {
         return connections.find(accountId, userId);
     }
 
-    /** Resolves the connection that owns an inbound event's subscription (event → owner routing). */
     @Transactional(readOnly = true)
     public Optional<Connection> findBySubscription(String subscriptionName) {
         return connections.findBySubscription(subscriptionName);
     }
 
-    /** Renews every active subscription within the lead time of expiring at {@code now}; returns how many. */
     @Transactional
     public int renewExpiring(Instant now) {
         Instant threshold = now.plus(properties.renewalLeadTime());
@@ -191,13 +169,8 @@ public class MeetConnectionService {
         return renewExpiring(Instant.now(clock));
     }
 
-    /**
-     * The Workspace Events target for this user's Meet transcripts:
-     * {@code //cloudidentity.googleapis.com/users/{id}}, where the id is the connected user's Cloud Identity
-     * id — the OpenID {@code sub} claim from the token exchange. Per-user, so it is derived at connect time
-     * rather than configured. An explicit {@code lolae.meet.target-resource} overrides (single-tenant/
-     * testing); if neither resolves, the caller degrades the connection.
-     */
+    // The user's Cloud Identity id (OpenID sub) forms the per-user Workspace Events target; an explicit
+    // lolae.meet.target-resource overrides for single-tenant testing.
     private String resolveTargetResource(String userId) {
         if (userId != null && !userId.isBlank()) {
             return "//cloudidentity.googleapis.com/users/" + userId;

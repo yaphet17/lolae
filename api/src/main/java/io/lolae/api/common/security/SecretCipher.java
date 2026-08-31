@@ -6,12 +6,6 @@ import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 
-/**
- * Encrypts integration credentials at rest (AES-256-GCM via {@link AesGcm}) — Slack bot tokens and Jira
- * API tokens. The 32-byte key is base64 in {@code lolae.security.token-encryption-key} (Secret Manager in
- * production). The key is required only when the cipher is actually used, so startup with no connected
- * integration stays fine; using a blank key fails fast.
- */
 @Component
 public class SecretCipher {
 

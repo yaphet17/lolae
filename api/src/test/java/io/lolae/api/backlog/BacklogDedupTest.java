@@ -7,11 +7,11 @@ import io.lolae.api.ai.CannedLanguageModel;
 import io.lolae.api.analysis.CallAnalysis;
 import io.lolae.api.analysis.CallType;
 import io.lolae.api.analysis.DealHealth;
-import io.lolae.api.run.Action;
-import io.lolae.api.run.ActionRepository;
-import io.lolae.api.run.ActionType;
-import io.lolae.api.run.RunSource;
-import io.lolae.api.run.RunService;
+import io.lolae.api.run.domain.Action;
+import io.lolae.api.run.domain.ActionRepository;
+import io.lolae.api.run.domain.ActionType;
+import io.lolae.api.run.domain.RunSource;
+import io.lolae.api.run.service.RunService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -27,12 +27,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 
-/**
- * Phase 3 acceptance (FR-5.1): the first call files a Jira ticket for a feature request; a second call
- * with the same request finds it via the pgvector index, the model judges them the same, and A4
- * <b>comments</b> instead of creating a duplicate. Runs on the log tracker + canned model (deterministic
- * content-derived embeddings), so no Jira or Vertex network is touched.
- */
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 @SpringBootTest

@@ -8,11 +8,7 @@ import org.springframework.context.annotation.Configuration;
 import java.time.Duration;
 import java.time.Instant;
 
-/**
- * Default Meet clients when no live provider is selected ({@code lolae.meet.provider=noop}, local/test). The
- * connection beans still load, but any attempt to actually connect fails with a clear 400 instead of a
- * cryptic NPE. The live {@code google} adapters replace these when {@code provider=meet}.
- */
+/** Default Meet clients: any attempt to connect fails with a clear 400 instead of a cryptic NPE. */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(prefix = "lolae.meet", name = "provider", havingValue = "noop", matchIfMissing = true)
 public class UnconfiguredMeetClients {

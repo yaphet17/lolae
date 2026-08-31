@@ -19,12 +19,6 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * One connection to an external service, in the generic store shared by every connector. Non-secret
- * settings live in {@link #config}; secret settings live in {@link #credentials} as a JSON blob that is
- * encrypted before it is stored and never leaves {@code ConnectionService} in plaintext. {@link #accountId}
- * is always the access boundary; {@link #userId} is set only for {@link OwnerScope#USER} connections.
- */
 @Entity
 @Table(name = "connections")
 @EntityListeners(AuditingEntityListener.class)

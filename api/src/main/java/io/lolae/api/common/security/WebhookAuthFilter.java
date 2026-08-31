@@ -17,10 +17,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.List;
 
-/**
- * Authenticates the transcript webhook with its own machine bearer token (FR-1.4), independent of the
- * user session. Applies only to {@code /v1/transcripts}; a missing or wrong token is rejected 401.
- */
 @Component
 public class WebhookAuthFilter extends OncePerRequestFilter {
 

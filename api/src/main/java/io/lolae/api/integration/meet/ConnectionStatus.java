@@ -1,10 +1,9 @@
 package io.lolae.api.integration.meet;
 
-/** Lifecycle of a per-user Meet connection. */
 public enum ConnectionStatus {
-    /** OAuth complete and a Workspace Events subscription is active — events flow. */
+    /** OAuth complete and the events subscription is active. */
     ACTIVE,
-    /** Tokens stored but the subscription could not be created/renewed — needs attention. */
+    /** Tokens stored but the subscription could not be created or renewed. */
     DEGRADED,
     /** The user disconnected; tokens cleared. */
     REVOKED

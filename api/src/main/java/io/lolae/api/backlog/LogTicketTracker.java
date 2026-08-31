@@ -8,12 +8,6 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Default {@code TicketTracker}: records the intended action instead of calling Jira (DC-3, FR-5.3).
- * It knows no candidates, so the Backlog agent's dedup runs entirely off the local embedding index.
- * Reports {@link #simulated()} from the DRY_RUN flag so runs against it are marked simulated. Always
- * present — {@link TicketTrackers} resolves to it for any tenant that has not connected Jira.
- */
 @Component
 public class LogTicketTracker implements TicketTracker {
 

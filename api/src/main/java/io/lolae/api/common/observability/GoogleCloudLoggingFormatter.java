@@ -13,16 +13,12 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Emits each log event as one JSON line in the shape Google Cloud Logging ingests natively (NFR-4):
- * {@code severity} and {@code message} are the fields Cloud Run/Logging promote, and the per-run MDC
- * ({@code run}/{@code agent}/{@code tenant}, set by {@link RunTrace}) rides along as top-level payload
- * fields, so the whole agent reasoning chain for one run pulls up with a single {@code jsonPayload.run}
- * filter. Only ids are logged, never transcript content (NFR-5). Activated in production only via
- * {@code logging.structured.format.console}; local dev and tests keep the human-readable console pattern.
+ * One JSON line per event in the shape Cloud Logging ingests natively; the per-run MDC rides along as
+ * top-level payload fields. Activated in production via {@code logging.structured.format.console}.
  */
 public class GoogleCloudLoggingFormatter extends JsonWriterStructuredLogFormatter<ILoggingEvent> {
 
-    /** Top-level field names this formatter owns; an MDC key of the same name is dropped, not duplicated. */
+    /** Field names this formatter owns; an MDC key of the same name is dropped, not duplicated. */
     private static final Set<String> RESERVED = Set.of("severity", "message", "timestamp", "logger", "thread");
 
     public GoogleCloudLoggingFormatter() {
@@ -35,7 +31,6 @@ public class GoogleCloudLoggingFormatter extends JsonWriterStructuredLogFormatte
         members.add("timestamp", event -> Instant.ofEpochMilli(event.getTimeStamp()).toString());
         members.add("logger", ILoggingEvent::getLoggerName);
         members.add("thread", ILoggingEvent::getThreadName);
-        // run / agent / tenant (and any other MDC) as top-level fields for Cloud Logging filtering.
         members.addMapEntries(GoogleCloudLoggingFormatter::mdcWithoutReservedKeys);
     }
 
@@ -49,7 +44,7 @@ public class GoogleCloudLoggingFormatter extends JsonWriterStructuredLogFormatte
         return filtered;
     }
 
-    /** Maps logback levels onto Cloud Logging severities (which has no TRACE; WARN is WARNING). */
+    // Cloud Logging has no TRACE, and WARN is WARNING.
     private static String severityOf(ILoggingEvent event) {
         Level level = event.getLevel();
         if (level == Level.WARN) {
