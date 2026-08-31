@@ -34,8 +34,8 @@ public class GoogleWorkspaceEventsClient implements WorkspaceEventsClient {
 
     private final RestClient client;
 
-    public GoogleWorkspaceEventsClient() {
-        this.client = RestClient.builder()
+    public GoogleWorkspaceEventsClient(RestClient.Builder builder) {
+        this.client = builder
                 .baseUrl(BASE_URL)
                 .defaultHeader("Accept", MediaType.APPLICATION_JSON_VALUE)
                 .build();
@@ -112,8 +112,10 @@ public class GoogleWorkspaceEventsClient implements WorkspaceEventsClient {
 
     @Override
     public Instant renew(String accessToken, String subscriptionName, Duration ttl, Instant now) {
+        // subscriptionName is already a full resource path (subscriptions/{id}); expanding it through a
+        // {var} placeholder would percent-encode its slash into %2F and 404. Keep it a literal path segment.
         client.patch()
-                .uri("/{name}?updateMask=ttl", subscriptionName)
+                .uri(builder -> builder.path("/" + subscriptionName).queryParam("updateMask", "ttl").build())
                 .header("Authorization", "Bearer " + accessToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("ttl", ttl.toSeconds() + "s"))
@@ -124,10 +126,15 @@ public class GoogleWorkspaceEventsClient implements WorkspaceEventsClient {
 
     @Override
     public void delete(String accessToken, String subscriptionName) {
-        client.delete()
-                .uri("/{name}", subscriptionName)
-                .header("Authorization", "Bearer " + accessToken)
-                .retrieve()
-                .toBodilessEntity();
+        // See renew: subscriptionName carries its own slash, so it must not go through a {var} placeholder.
+        try {
+            client.delete()
+                    .uri(builder -> builder.path("/" + subscriptionName).build())
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound e) {
+            // Already gone — deleting a subscription that no longer exists is an idempotent no-op.
+        }
     }
 }
