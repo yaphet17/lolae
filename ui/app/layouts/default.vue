@@ -1,8 +1,10 @@
 <template>
-  <div class="min-h-screen bg-canvas">
-    <AppHeader />
-    <main class="mx-auto max-w-5xl px-4 py-8">
-      <slot />
+  <div class="flex min-h-screen bg-canvas">
+    <AppSidebar class="sticky top-0 h-screen" />
+    <main class="min-w-0 flex-1 px-6 py-8 md:px-10">
+      <div class="mx-auto max-w-6xl">
+        <slot />
+      </div>
     </main>
   </div>
 </template>

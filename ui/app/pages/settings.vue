@@ -51,7 +51,7 @@ async function runPrep() {
 <template>
   <div class="space-y-6">
     <div>
-      <h1 class="text-2xl font-semibold tracking-tight">
+      <h1 class="font-display text-3xl font-extrabold tracking-tight">
         Settings
       </h1>
       <p class="text-sm text-muted">

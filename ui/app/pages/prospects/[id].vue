@@ -41,14 +41,14 @@ async function runPrep() {
     <p v-if="pending" class="mt-6 text-sm text-muted">
       Loading…
     </p>
-    <p v-else-if="error" class="mt-6 text-sm text-rose-600">
+    <p v-else-if="error" class="mt-6 text-sm text-danger">
       {{ error.message }}
     </p>
 
     <div v-else-if="prospect" class="mt-4 space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-semibold tracking-tight">
+          <h1 class="font-display text-3xl font-extrabold tracking-tight">
             {{ prospect.name }}
           </h1>
           <div class="mt-2 flex flex-wrap items-center gap-2">

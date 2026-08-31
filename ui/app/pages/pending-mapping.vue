@@ -25,7 +25,7 @@ async function onResolved() {
 <template>
   <div class="space-y-6">
     <div>
-      <h1 class="text-2xl font-semibold tracking-tight">
+      <h1 class="font-display text-3xl font-extrabold tracking-tight">
         Pending mapping
       </h1>
       <p class="text-sm text-muted">
@@ -34,14 +34,14 @@ async function onResolved() {
       </p>
     </div>
 
-    <p v-if="notice" class="text-sm text-emerald-700">
+    <p v-if="notice" class="text-sm text-success">
       {{ notice }}
     </p>
 
     <p v-if="pending" class="text-sm text-muted">
       Loading…
     </p>
-    <p v-else-if="error" class="text-sm text-rose-600">
+    <p v-else-if="error" class="text-sm text-danger">
       {{ error.message }}
     </p>
     <CommonEmptyState
